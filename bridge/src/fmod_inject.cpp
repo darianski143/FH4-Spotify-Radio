@@ -2614,6 +2614,9 @@ void FmodInject::native_dsp_gain_thread_fn() {
         bool audible = r10_active && !local_hold && !playback_prebuffering;
         float target_gain =
             audible ? kRadioAudibleGain * night_runners_factor : 0.0f;
+        if (audible && menu_open) {
+            target_gain *= menu_duck_factor_.load(std::memory_order_acquire);
+        }
         output_accepting_.store(audible, std::memory_order_release);
 #if defined(SPOTIFY_RADIO_DIAG)
         auto pending_age_ms = std::chrono::duration_cast<

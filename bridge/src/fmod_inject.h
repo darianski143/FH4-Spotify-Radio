@@ -230,6 +230,9 @@ public:
     // Optional policy supplied by the persistent options store. FmodInject
     // owns the game-state polling, so it decides whether menu-open should
     // pause Spotify transport or let Spotify continue silently.
+    // Gain multiplier while a game menu is open and playback continues
+    // (menu playback "quiet"). 1.0 = unchanged.
+    void set_menu_duck_factor(float f) { menu_duck_factor_.store(f, std::memory_order_release); }
     void set_menu_playback_controls(std::function<bool()> pause_in_menus,
                                     std::function<std::string()> race_start_playback,
                                     std::function<bool()> quick_station_skip,
@@ -392,6 +395,7 @@ private:
     // confirms R10 active and menu policy allows playback.
     std::atomic<float> output_gain_{0.0f};
     std::atomic<bool>  output_accepting_{false};
+    std::atomic<float> menu_duck_factor_{1.0f};
     std::atomic<bool>  prebuffer_audio_{false};
     std::atomic<bool>  local_audio_hold_{false};
 

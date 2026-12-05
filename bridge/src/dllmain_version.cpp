@@ -49,6 +49,10 @@
 
 #pragma comment(lib, "Psapi.lib")  // GetProcessMemoryInfo (DIAG mem telemetry)
 
+// Menu playback "quiet": music keeps playing at ~30% (about -10 dB) while a
+// game menu is open, back to normal when the menu closes.
+constexpr float kMenuQuietFactor = 0.3f;
+
 namespace {
 
 HMODULE g_module = nullptr;
@@ -570,6 +574,8 @@ DWORD WINAPI init_thread_proc(LPVOID) {
         radio_source.resume_last_station_async();
     }
     sources.publish_source_states();
+    fmod_inject.set_menu_duck_factor(
+        options.snapshot().menu_playback == "quiet" ? kMenuQuietFactor : 1.0f);
     fmod_inject.set_menu_playback_controls(
         [&options, &sources]() {
             if (sources.active_source_id() == "radio") return false;
@@ -712,7 +718,8 @@ DWORD WINAPI init_thread_proc(LPVOID) {
         store,
         options,
         sources,
-        [&sources, &local_source, &radio_source, &injector, logo_dir](const bridge::PlaybackOptions& next) {
+        [&sources, &local_source, &radio_source, &injector, &fmod_inject, logo_dir](const bridge::PlaybackOptions& next) {
+            fmod_inject.set_menu_duck_factor(next.menu_playback == "quiet" ? kMenuQuietFactor : 1.0f);
             sources.set_volume_normalization(next.volume_normalization == "on");
             sources.set_equalizer(next.equalizer_enabled, next.equalizer_bands_db);
             sources.set_metadata_truncation(next.metadata_truncation_enabled,

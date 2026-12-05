@@ -343,6 +343,8 @@
     'options.pauseMenusDesc': 'Match vanilla radio behavior.',
     'options.silentMenus': 'Keep playing silently',
     'options.silentMenusDesc': 'Mute game output while the source advances.',
+    'options.quietMenus': 'Keep playing quieter',
+    'options.quietMenusDesc': 'Lower the volume in menus, normal again in game.',
     'options.raceStart': 'Race start',
     'options.nextSong': 'Play next song',
     'options.nextSongDesc': 'Advance when a race begins.',
@@ -3436,6 +3438,17 @@
               <span class="choice-text">
                 <span class="choice-label">{t('options.silentMenus')}</span>
                 <span class="choice-desc">{t('options.silentMenusDesc')}</span>
+              </span>
+              <span class="choice-dot" aria-hidden="true"></span>
+            </button>
+            <button class:active={menuPlayback === 'quiet'} type="button"
+                    aria-disabled={savingOptions}
+                    onclick={() => setMenuPlayback('quiet')}>
+              <span class="choice-glass" aria-hidden="true"></span>
+              <span class="choice-icon material-icon" aria-hidden="true">volume_down</span>
+              <span class="choice-text">
+                <span class="choice-label">{t('options.quietMenus')}</span>
+                <span class="choice-desc">{t('options.quietMenusDesc')}</span>
               </span>
               <span class="choice-dot" aria-hidden="true"></span>
             </button>

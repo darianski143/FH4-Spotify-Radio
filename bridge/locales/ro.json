@@ -146,6 +146,8 @@
     "options.pauseMenusDesc": "Potrivește comportamentul radioului normal.",
     "options.silentMenus": "Continuă redarea în liniște",
     "options.silentMenusDesc": "Oprește sunetul jocului în timp ce sursa avansează.",
+    "options.quietMenus": "Continuă mai încet",
+    "options.quietMenusDesc": "Volum redus în meniuri, normal înapoi în joc.",
     "options.raceStart": "Start cursă",
     "options.nextSong": "Redă piesa următoare",
     "options.nextSongDesc": "Avansează când începe o cursă.",

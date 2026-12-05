@@ -310,7 +310,7 @@ bool extract_json_float_array(std::string_view json,
 } // namespace
 
 bool is_valid_menu_playback(std::string_view value) {
-    return value == "pause" || value == "silent";
+    return value == "pause" || value == "silent" || value == "quiet";
 }
 
 bool is_valid_race_start(std::string_view value) {

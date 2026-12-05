@@ -148,6 +148,8 @@
     "options.pauseMenusDesc": "Match vanilla radio behavior.",
     "options.silentMenus": "Keep playing silently",
     "options.silentMenusDesc": "Mute game output while the source advances.",
+    "options.quietMenus": "Keep playing quieter",
+    "options.quietMenusDesc": "Lower the volume in menus, normal again in game.",
     "options.raceStart": "Race start",
     "options.nextSong": "Play next song",
     "options.nextSongDesc": "Advance when a race begins.",

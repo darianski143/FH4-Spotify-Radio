@@ -41,7 +41,7 @@
       <LanguageStandard>stdcpp20</LanguageStandard>
       <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
       <DebugInformationFormat>None</DebugInformationFormat>
-      <AdditionalIncludeDirectories>$(ProjectDir)vendor;$(LibrespotcRoot)\include;$(AirplaycRoot)\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir)vendor;$(ProjectDir)vendor\wv2;$(LibrespotcRoot)\include;$(AirplaycRoot)\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
     <Link>
       <SubSystem>Windows</SubSystem>
@@ -74,6 +74,7 @@
     <ClCompile Include="src\spotify_oauth.cpp" />
     <ClCompile Include="src\spotify_source.cpp" />
     <ClCompile Include="src\stderr_pump.cpp" />
+    <ClCompile Include="src\thin_spotify.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="src\audio_source.h" />
@@ -97,6 +98,7 @@
     <ClInclude Include="src\spotify_oauth.h" />
     <ClInclude Include="src\spotify_source.h" />
     <ClInclude Include="src\stderr_pump.h" />
+    <ClInclude Include="src\thin_spotify.h" />
     <ClInclude Include="src\vanilla_source.h" />
     <ClInclude Include="vendor\httplib.h" />
     <ClInclude Include="vendor\miniaudio.h" />

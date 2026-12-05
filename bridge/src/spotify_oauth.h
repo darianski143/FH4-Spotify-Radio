@@ -45,4 +45,20 @@ bool exchange_code(const std::string& code,
                    std::string& access_token,
                    std::string& error);
 
+// Token set from the most recent successful exchange_code (refresh token and
+// lifetime included). The thin client (Web Playback SDK) needs the refresh
+// token to keep a valid access token for hours; librespot only needs the
+// access token once.
+struct TokenSet {
+    std::string access_token;
+    std::string refresh_token;
+    std::string client_id;
+    long long   expires_at_unix = 0;
+};
+TokenSet last_exchanged_tokens();
+
+// Refresh an access token (PKCE public client: no secret). Spotify may rotate
+// the refresh token; `tokens` is updated in place.
+bool refresh(TokenSet& tokens, std::string& error);
+
 } // namespace bridge::spotify_oauth

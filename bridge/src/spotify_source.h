@@ -7,12 +7,13 @@
 
 #include "audio_source.h"
 #include "librespot.h"
+#include "thin_spotify.h"
 
 namespace bridge {
 
 class SpotifySource final : public AudioSource {
 public:
-    explicit SpotifySource(LibrespotPlayer& player);
+    explicit SpotifySource(LibrespotPlayer& player, ThinSpotify* thin = nullptr);
 
     const char* id() const override;
     const char* display_name() const override;
@@ -26,6 +27,8 @@ public:
     void resume_rewound(uint32_t rewind_ms) override;
     bool restart_current_track() override;
     bool next_track() override;
+    bool previous_track() override;
+    SourceCapabilities capabilities() const override;
     bool seek(uint32_t position_ms) override;
     void on_activated() override;
     void on_deactivated() override;
@@ -37,7 +40,12 @@ public:
     void publish_state(BridgeStateStore& store) const override;
 
 private:
+    // Thin mode: a developer Client ID is configured, so the Web Playback SDK
+    // client plays instead of librespot.
+    bool thin() const { return thin_ && ThinSpotify::enabled(); }
+
     LibrespotPlayer& player_;
+    ThinSpotify* thin_ = nullptr;
     bool advertise_for_selection_on_next_activation_ = false;
 };
 

@@ -71,14 +71,43 @@ FH4 (Steam build 1.478.564.0) is supported in media-free mode. Differences:
 - FH4 has no "Streamer Mode" radio station (it is only a settings toggle), so
   the mod takes over a regular station. Default: **Timeless FM**. To pick a
   different one, put its exact in-game name on the first line of
-  `spotify-radio/fh4-station.txt` next to `version.dll`.
-- Copy `version.dll` (plus the `spotify-radio` folder) into the FH4 folder,
-  e.g. `steamapps/common/ForzaHorizon4`. FH4 loads it through `libcef.dll`;
-  the bridge only starts inside `ForzaHorizon4.exe`, not the CEF helpers.
+  `spotify-radio/fh4-station.txt` in the game folder.
+- FH4 never loads `version.dll` from the game folder (system DLLs pull the
+  System32 copy first), so copy `bridge/bin/version.dll` into the FH4 folder
+  (e.g. `steamapps/common/ForzaHorizon4`) **renamed to `dinput8.dll`**, plus
+  the `spotify-radio` folder. The same binary forwards both DLLs' exports.
+  The bridge only starts inside `ForzaHorizon4.exe`, not the CEF helpers.
 - Vehicle speed (Night Runners) comes from Data Out, as on FH5: enable
   Settings > HUD and Gameplay > Data Out, IP `127.0.0.1`, port `5300`.
 - Runtime radio logo, startup station nudge and the race restart/stinger menu
   heuristics are not available on FH4 and stay disabled.
+
+## Spotify thin client (developer app)
+
+If librespot playback fails (for example `AES_KEY_ERROR` from Spotify's
+audio key service), register your own app at developer.spotify.com and paste
+its Client ID in the web UI (Spotify > Developer app). With a custom Client ID
+the bridge stops using librespot and runs Spotify's official **Web Playback
+SDK** in a hidden WebView2 instead:
+
+- Developer app settings: redirect URI `http://127.0.0.1:8103/login`, APIs
+  "Web API" and "Web Playback SDK", and your Spotify account added under
+  User Management (development mode). Spotify Premium is required.
+- Log in with Spotify from the web UI, then pick the "FH4 Radio" (or FH5/FH6)
+  device in Spotify Connect.
+- Needs the Microsoft Edge WebView2 Runtime (preinstalled on Windows 11) and
+  `spotify-radio/WebView2Loader.dll` (from `bridge/vendor/wv2`).
+- Audio is captured with WASAPI process loopback from the WebView2 process
+  tree only and fed into the radio station. The browser's own output is
+  attenuated (-60 dB) through its audio session volume and boosted back in
+  the capture. `spotify-radio/thin-audio.txt` overrides this: `attenuate -40`,
+  `mute`, or `none`.
+- Audio enhancement APOs (Nahimic, Sonic Studio, "Audio enhancements") can
+  gate very quiet streams. The log warns when NahimicService runs and when
+  Spotify plays but nothing is captured; the attenuation is then relaxed in
+  steps. If the radio stays silent, turn audio enhancements off for the
+  output device.
+- Log lines are prefixed `[thin]` in `spotify-radio.log`.
 
 ## Status
 

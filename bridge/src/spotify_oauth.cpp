@@ -6,6 +6,7 @@
 #include <bcrypt.h>
 #include <winhttp.h>
 
+#include <ctime>
 #include <fstream>
 #include <mutex>
 #include <string>
@@ -23,6 +24,12 @@ namespace {
 constexpr const char* kDefaultClientId = "65b708073fc0480ea92a077233ca87bd";
 constexpr const char* kScopes =
     "streaming app-remote-control user-read-email user-read-private";
+// Developer-app logins drive the Web Playback SDK thin client, which also
+// needs the Web API playback scopes (transfer playback, skip, seek, state).
+constexpr const char* kThinScopes =
+    "streaming app-remote-control user-read-email user-read-private "
+    "user-read-playback-state user-modify-playback-state "
+    "user-read-currently-playing";
 constexpr const char* kAuthorizeBase = "https://accounts.spotify.com/authorize";
 
 std::mutex g_mtx;
@@ -32,6 +39,7 @@ std::string g_redirect_uri; // redirect used at authorize time (must match excha
 std::string g_custom_client_id;          // user's developer app, empty = default
 std::filesystem::path g_client_id_file;  // persisted custom Client ID
 std::string g_attempt_client_id;         // client id of the in-flight attempt
+TokenSet g_last_tokens;                  // last successful exchange
 
 bool valid_client_id(const std::string& id) {
     if (id.size() != 32) return false;
@@ -198,6 +206,24 @@ bool extract_json_string(const std::string& json, const char* key, std::string& 
     return false;
 }
 
+long long extract_json_int(const std::string& json, const char* key, long long def) {
+    std::string needle = std::string("\"") + key + "\"";
+    size_t k = json.find(needle);
+    if (k == std::string::npos) return def;
+    size_t colon = json.find(':', k + needle.size());
+    if (colon == std::string::npos) return def;
+    size_t i = colon + 1;
+    while (i < json.size() && (json[i] == ' ' || json[i] == '	')) ++i;
+    long long v = 0;
+    bool any = false;
+    while (i < json.size() && json[i] >= '0' && json[i] <= '9') {
+        v = v * 10 + (json[i] - '0');
+        ++i;
+        any = true;
+    }
+    return any ? v : def;
+}
+
 } // namespace
 
 void init_client_id_store(const std::filesystem::path& file) {
@@ -279,7 +305,7 @@ std::string build_authorize_url(const std::string& redirect_uri) {
     std::string url = std::string(kAuthorizeBase) +
         "?response_type=code" +
         "&client_id=" + url_encode(cid) +
-        "&scope=" + url_encode(kScopes) +
+        "&scope=" + url_encode(cid == kDefaultClientId ? kScopes : kThinScopes) +
         "&redirect_uri=" + url_encode(redirect_uri) +
         "&state=" + url_encode(state) +
         "&code_challenge_method=S256" +
@@ -328,13 +354,54 @@ bool exchange_code(const std::string& code, std::string& access_token,
         log::warn("[oauth] token exchange rejected: " + error);
         return false;
     }
+    TokenSet ts;
+    ts.access_token = access_token;
+    extract_json_string(resp, "refresh_token", ts.refresh_token);
+    ts.client_id = cid;
+    ts.expires_at_unix = (long long)::time(nullptr) + extract_json_int(resp, "expires_in", 3600);
     // One-shot: clear the verifier so a stale code can't be replayed.
     {
         std::lock_guard<std::mutex> lk(g_mtx);
         g_verifier.clear();
         g_state.clear();
+        g_last_tokens = ts;
     }
-    log::info("[oauth] access token obtained");
+    log::info(std::string("[oauth] access token obtained") +
+              (ts.refresh_token.empty() ? "" : " (with refresh token)"));
+    return true;
+}
+
+TokenSet last_exchanged_tokens() {
+    std::lock_guard<std::mutex> lk(g_mtx);
+    return g_last_tokens;
+}
+
+bool refresh(TokenSet& tokens, std::string& error) {
+    if (tokens.refresh_token.empty() || tokens.client_id.empty()) {
+        error = "no refresh token";
+        return false;
+    }
+    std::string body = "grant_type=refresh_token&refresh_token=" +
+                       url_encode(tokens.refresh_token) +
+                       "&client_id=" + url_encode(tokens.client_id);
+    std::string resp;
+    if (!https_post_form(L"accounts.spotify.com", L"/api/token", body, resp, error)) {
+        return false;
+    }
+    std::string at;
+    if (!extract_json_string(resp, "access_token", at) || at.empty()) {
+        std::string desc;
+        extract_json_string(resp, "error_description", desc);
+        if (desc.empty()) extract_json_string(resp, "error", desc);
+        error = desc.empty() ? "no access_token in refresh response" : desc;
+        return false;
+    }
+    tokens.access_token = at;
+    std::string rt;
+    if (extract_json_string(resp, "refresh_token", rt) && !rt.empty()) {
+        tokens.refresh_token = rt;
+    }
+    tokens.expires_at_unix = (long long)::time(nullptr) + extract_json_int(resp, "expires_in", 3600);
     return true;
 }
 

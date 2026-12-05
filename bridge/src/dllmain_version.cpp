@@ -41,6 +41,7 @@
 #include "source_manager.h"
 #include "spotify_source.h"
 #include "spotify_oauth.h"
+#include "thin_spotify.h"
 #include "stderr_pump.h"
 #include "vanilla_source.h"
 #include "forza_dataout.h"
@@ -457,7 +458,10 @@ DWORD WINAPI init_thread_proc(LPVOID) {
     fmod_inject.start();
 
     bridge::LibrespotConfig lscfg;
-    lscfg.device_name = "FH6 Radio";
+    const char* radio_device_name =
+        bridge::active_profile().id == bridge::GameId::FH4 ? "FH4 Radio" :
+        bridge::active_profile().id == bridge::GameId::FH5 ? "FH5 Radio" : "FH6 Radio";
+    lscfg.device_name = radio_device_name;
     lscfg.cache_dir   = dll_dir / "spotify-radio" / "librespot-cache";
     lscfg.volume_normalization = options.snapshot().volume_normalization == "on";
     lscfg.equalizer_enabled = options.snapshot().equalizer_enabled;
@@ -466,7 +470,10 @@ DWORD WINAPI init_thread_proc(LPVOID) {
     std::filesystem::create_directories(lscfg.cache_dir, ec);
     bridge::LibrespotPlayer librespot(std::move(lscfg));
     librespot.set_state_store(&store);
-    bridge::SpotifySource spotify_source(librespot);
+    // Thin client (Web Playback SDK in WebView2) for developer-app logins.
+    bridge::ThinSpotify thin_spotify(dll_dir / "spotify-radio", radio_device_name);
+    thin_spotify.set_state_store(&store);
+    bridge::SpotifySource spotify_source(librespot, &thin_spotify);
     bridge::AirPlayPlayer airplay(
         "FH6 Radio",
         dll_dir / "spotify-radio" / "airplay-cache",
@@ -727,7 +734,19 @@ DWORD WINAPI init_thread_proc(LPVOID) {
                 lt.artwork_bytes,
                 lt.artwork_loading);
         },
-        [&librespot](const std::string& access_token) {
+        [&librespot, &thin_spotify, &sources](const std::string& access_token) {
+            if (bridge::ThinSpotify::enabled()) {
+                auto tokens = bridge::spotify_oauth::last_exchanged_tokens();
+                if (tokens.access_token != access_token) {
+                    tokens = {};
+                    tokens.access_token = access_token;
+                    tokens.client_id = bridge::spotify_oauth::client_id();
+                }
+                librespot.stop();
+                bool ok = thin_spotify.authenticate(tokens);
+                sources.publish_source_states();
+                return ok;
+            }
             return librespot.authenticate_with_oauth(access_token);
         },
         g_running);
@@ -739,6 +758,7 @@ DWORD WINAPI init_thread_proc(LPVOID) {
     if (pump.joinable())    pump.join();
 
     airplay.stop();
+    thin_spotify.stop();
     fmod_inject.stop();
     librespot.stop();
     local_source.shutdown();

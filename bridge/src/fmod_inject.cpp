@@ -778,8 +778,9 @@ bool FmodInject::try_radio_station_nudge(const char* reason) {
         const std::string msg =
             std::string("[fmod-inject] ") + reason + " unavailable — "
             "station setter signature missing";
-        if (bridge::active_profile().id == bridge::GameId::FH5) {
-            log::info(msg + " (expected on FH5; native DSP continues without "
+        if (bridge::active_profile().id == bridge::GameId::FH5 ||
+            bridge::active_profile().id == bridge::GameId::FH4) {
+            log::info(msg + " (expected on FH5/FH4; native DSP continues without "
                       "startup station nudge)");
         } else {
             log::warn(msg);

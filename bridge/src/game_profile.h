@@ -9,7 +9,7 @@
 
 namespace bridge {
 
-enum class GameId { Unknown, FH6, FH5 };
+enum class GameId { Unknown, FH6, FH5, FH4 };
 
 // Signature/pattern inputs consumed by resolve_signatures(). Pattern strings
 // use the "48 8B ?? ??" hex-with-?? form parsed by sigscan.cpp. A null/empty
@@ -95,6 +95,17 @@ struct RadioProfile {
     const char* station_name_streamer;        // "Streamer Mode" (target station)
     const char* station_name_spotify;         // rebranded-name fallback
     const char* wired_sound_name;             // HZ?_* SampleProperties sentinel
+
+    // RadioStreamFmod refcount wrapper -> MusicSample* and MusicSample ->
+    // SampleProperties*. FH6/FH5: wrapper+0x58 -> +0x18. FH4 (older layout,
+    // std::_Ref_count_obj): wrapper+0x40 -> +0x10.
+    uintptr_t stream_sample_offset;
+    uintptr_t sample_props_offset;
+
+    // FH6-only race-menu heuristics. When false the restart-menu / stinger
+    // queries fail closed (return false) instead of reading unverified fields.
+    bool has_race_restart_marker;
+    bool has_race_stinger_marker;
 };
 
 struct GameProfile {
@@ -108,6 +119,14 @@ struct GameProfile {
 // Profile tables (defined in game_profile.cpp).
 const GameProfile& fh6_profile();
 const GameProfile& fh5_profile();
+const GameProfile& fh4_profile();
+
+// FH4 has no "Streamer Mode" radio station (it is only a settings toggle), so
+// the bridge takes over a regular station instead. Default "Timeless FM";
+// override with spotify-radio/fh4-station.txt (exact in-game station name).
+// Call once at startup, before the injector starts polling.
+void set_fh4_target_station(const char* name);
+const char* fh4_target_station();
 
 // Detect the host game from the main module's file name. Cached after first
 // call. Returns GameId::Unknown if neither known exe matches.

@@ -1,6 +1,6 @@
 # spotify-radio
 
-An unofficial source-only Forza Horizon 5/6 mod that replaces the Streamer
+An unofficial source-only Forza Horizon 4/5/6 mod that replaces the Streamer
 Mode radio audio path with Spotify Connect, AirPlay, local files, or internet
 radio. Playback is controlled from a LAN web interface.
 
@@ -63,6 +63,22 @@ nonstandard output directories, also set `LibrespotcLibDir` or
 
 The DLL is written to `bridge/bin/version.dll`. No compiled dependencies or
 game files are included in this source repository.
+
+## Forza Horizon 4
+
+FH4 (Steam build 1.478.564.0) is supported in media-free mode. Differences:
+
+- FH4 has no "Streamer Mode" radio station (it is only a settings toggle), so
+  the mod takes over a regular station. Default: **Timeless FM**. To pick a
+  different one, put its exact in-game name on the first line of
+  `spotify-radio/fh4-station.txt` next to `version.dll`.
+- Copy `version.dll` (plus the `spotify-radio` folder) into the FH4 folder,
+  e.g. `steamapps/common/ForzaHorizon4`. FH4 loads it through `libcef.dll`;
+  the bridge only starts inside `ForzaHorizon4.exe`, not the CEF helpers.
+- Vehicle speed (Night Runners) comes from Data Out, as on FH5: enable
+  Settings > HUD and Gameplay > Data Out, IP `127.0.0.1`, port `5300`.
+- Runtime radio logo, startup station nudge and the race restart/stinger menu
+  heuristics are not available on FH4 and stay disabled.
 
 ## Status
 

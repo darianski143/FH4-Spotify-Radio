@@ -1,6 +1,7 @@
 // Entry point for the version.dll proxy DLL (v1 strip, 2026-05-19).
 //
-// Sideloaded by forzahorizon6.exe via Windows DLL search order.
+// Sideloaded by forzahorizon6.exe / forzahorizon5.exe / forzahorizon4.exe via
+// Windows DLL search order (FH4 pulls it in through libcef.dll's import).
 // Forwards all 17 real version.dll exports to System32 (see forwarders.cpp).
 //
 // On DLL_PROCESS_ATTACH we spawn a background thread that:
@@ -302,6 +303,37 @@ void metadata_pump(bridge::InProcessInjector& injector,
     }
 }
 
+// True when the host process is one of the Forza Horizon game executables.
+// version.dll is also pulled in by helper processes that share the game folder
+// (FH4: libcef.dll imports version.dll, so every ForzaWebHelper.exe CEF child
+// loads this proxy too). Those must stay pure forwarders: starting the bridge
+// there would race the game for the HTTP port and scan the wrong process.
+bool host_is_forza_game() {
+    wchar_t path[MAX_PATH] = {0};
+    DWORD n = ::GetModuleFileNameW(nullptr, path, MAX_PATH);
+    if (n == 0 || n >= MAX_PATH) return false;
+    const wchar_t* base = path;
+    for (const wchar_t* p = path; *p; ++p) {
+        if (*p == L'\\' || *p == L'/') base = p + 1;
+    }
+    return _wcsnicmp(base, L"forzahorizon", 12) == 0;
+}
+
+std::string trim_copy(std::string s) {
+    auto ws = [](unsigned char c) { return c == ' ' || c == '\t' || c == '\r' || c == '\n'; };
+    while (!s.empty() && ws(static_cast<unsigned char>(s.back()))) s.pop_back();
+    size_t i = 0;
+    while (i < s.size() && ws(static_cast<unsigned char>(s[i]))) ++i;
+    // Strip a UTF-8 BOM written by Notepad.
+    s = s.substr(i);
+    if (s.size() >= 3 && static_cast<unsigned char>(s[0]) == 0xEF &&
+        static_cast<unsigned char>(s[1]) == 0xBB &&
+        static_cast<unsigned char>(s[2]) == 0xBF) {
+        s = s.substr(3);
+    }
+    return s;
+}
+
 DWORD WINAPI init_thread_proc(LPVOID) {
     // DLL directory — for logs, cache, packaged UI.
     wchar_t dll_path_buf[MAX_PATH];
@@ -323,6 +355,15 @@ DWORD WINAPI init_thread_proc(LPVOID) {
     bridge::log::info("=== DIAGNOSTIC BUILD — stderr capture + file log enabled ===");
     bridge::stderr_pump::start();
 #endif
+
+    if (bridge::active_profile().id == bridge::GameId::FH4) {
+        // FH4 has no Streamer Mode station; take over a regular one.
+        std::string station;
+        std::ifstream sf(dll_dir / "spotify-radio" / "fh4-station.txt");
+        if (sf) std::getline(sf, station);
+        station = trim_copy(station);
+        bridge::set_fh4_target_station(station.empty() ? nullptr : station.c_str());
+    }
 
     bridge::BridgeStateStore store;
     bool ui_credit_verified = verify_ui_credit_integrity(cfg.ui_dist_dir);
@@ -623,12 +664,13 @@ DWORD WINAPI init_thread_proc(LPVOID) {
             return options.snapshot().night_runners_dynamic_max_decay_mph_s;
         });
 
-    // FH5 has no portable in-memory speed source, so feed Night Runners speed
+    // FH5/FH4 have no portable in-memory speed source, so feed Night Runners speed
     // from the game's own Data Out UDP telemetry. Inert until the user enables
     // Settings>HUD>Data Out (IP 127.0.0.1, this port). Default 5300 (the common
     // Forza Data Out port); override via spotify-radio/dataout-port.txt.
     bridge::ForzaDataOut dataout;
-    if (bridge::active_profile().id == bridge::GameId::FH5) {
+    if (bridge::active_profile().id == bridge::GameId::FH5 ||
+        bridge::active_profile().id == bridge::GameId::FH4) {
         uint16_t dataout_port = 5300;
         {
             std::ifstream pf(dll_dir / "spotify-radio" / "dataout-port.txt");
@@ -709,7 +751,9 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
     case DLL_PROCESS_ATTACH:
         g_module = module;
         ::DisableThreadLibraryCalls(module);
-        ::CreateThread(nullptr, 0, init_thread_proc, nullptr, 0, nullptr);
+        if (host_is_forza_game()) {
+            ::CreateThread(nullptr, 0, init_thread_proc, nullptr, 0, nullptr);
+        }
         break;
     case DLL_PROCESS_DETACH:
         g_running = false;

@@ -7,7 +7,8 @@
   let online   = $derived($bridgeOnline);
   let game     = $derived(s.game);
   let gameTitle = $derived(
-    online && game?.id === 'fh5' ? 'Forza Horizon 5'
+    online && game?.id === 'fh4' ? 'Forza Horizon 4'
+      : online && game?.id === 'fh5' ? 'Forza Horizon 5'
       : online && game?.id === 'fh6' ? 'Forza Horizon 6'
         : 'Forza Horizon'
   );

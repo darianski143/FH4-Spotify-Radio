@@ -78,8 +78,13 @@ bool Context::init(uintptr_t b, size_t s) {
     const auto* sec = IMAGE_FIRST_SECTION(nt);
     for (WORD i = 0; i < nt->FileHeader.NumberOfSections; ++i) {
         if (strncmp(reinterpret_cast<const char*>(sec[i].Name), ".text", 8) == 0) {
-            text.start = base + sec[i].VirtualAddress;
-            text.end   = text.start + sec[i].Misc.VirtualSize;
+            // FH4 carries a second, smaller ".text" (protector stub) after
+            // .idata. The game + FMOD code lives in the largest one.
+            if (!text.start ||
+                sec[i].Misc.VirtualSize > static_cast<DWORD>(text.end - text.start)) {
+                text.start = base + sec[i].VirtualAddress;
+                text.end   = text.start + sec[i].Misc.VirtualSize;
+            }
         } else if (strncmp(reinterpret_cast<const char*>(sec[i].Name), ".rdata", 8) == 0) {
             rdata.start = base + sec[i].VirtualAddress;
             rdata.end   = rdata.start + sec[i].Misc.VirtualSize;

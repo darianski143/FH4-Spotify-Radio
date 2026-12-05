@@ -497,6 +497,7 @@ std::string BridgeStateStore::snapshot_json() const {
     switch (active_profile().id) {
         case GameId::FH6: game_id = "fh6"; break;
         case GameId::FH5: game_id = "fh5"; break;
+        case GameId::FH4: game_id = "fh4"; break;
         default:          game_id = "unknown"; break;
     }
     out += "\"game\":{";

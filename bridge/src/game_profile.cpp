@@ -110,6 +110,10 @@ const GameProfile kFH6 = {
         /*station_name_streamer=*/"Streamer Mode",
         /*station_name_spotify=*/"Spotify Radio",
         /*wired_sound_name=*/"HZ6_R9_PeterBroderick_EyesClosedandTraveling",
+        /*stream_sample_offset=*/0x58,
+        /*sample_props_offset=*/0x18,
+        /*has_race_restart_marker=*/true,
+        /*has_race_stinger_marker=*/true,
     },
 };
 
@@ -183,6 +187,92 @@ const GameProfile kFH5 = {
         /*station_name_streamer=*/"Streamer Mode",
         /*station_name_spotify=*/"Spotify Radio",
         /*wired_sound_name=*/"HZ5_R5_Metrik_Route174",
+        /*stream_sample_offset=*/0x58,
+        /*sample_props_offset=*/0x18,
+        /*has_race_restart_marker=*/true,
+        /*has_race_stinger_marker=*/true,
+    },
+};
+
+// ---- FH4 -----------------------------------------------------------------
+// Verified against the Steam build 1.478.564.0 (live process dump, .text is
+// Arxan-encrypted on disk so every pattern below was taken from memory).
+//
+// FMOD: same public-wrapper prologues as FH6. Internal handle resolver has the
+// same decode (shift 17 / mask 0xFFF / movzx) but a different register
+// allocation; the unlock stub matches FH5's shape with the lock at +0x114E8.
+//
+// Radio: RadioState singleton -> +0x40 RadioPlayer -> +0x50 RadioStation ->
+// +0x200 name, identical to FH6. Race flags live at +0x68 (u8 race state) and
+// +0x6C (u8 in-event) and are both zero in free roam; the free-roam pause menu
+// raises +0x76. FH4 has no equivalent race restart / stinger markers, so those
+// heuristics are disabled. Runtime logo and station nudge are unavailable.
+//
+// FH4 has no "Streamer Mode" station: the bridge takes over a regular station
+// (default "Timeless FM", see set_fh4_target_station()).
+
+std::string g_fh4_station = "Timeless FM";
+
+GameProfile kFH4 = {
+    GameId::FH4,
+    "FH4",
+    L"forzahorizon4.exe",
+    /* sig */ {
+        "System::createDSP",         kFH6_PrologueR11_56_170,
+        "DSP::release",              kFH6_PrologueRbx_50,
+        "ChannelControl::addDSP",    kFH6_PrologueR11_56_170,
+        "ChannelControl::removeDSP", kFH6_PrologueRbxRsi_50,
+
+        // fmod_handle_resolver (rcx=handle, rdx=out ChannelI**, r8=lock*).
+        "48 89 5C 24 10 48 89 6C 24 18 56 57 41 56 48 83 EC 20"
+        " 8B D9 8B C1 C1 EB 11 4D 8B F0 D1 E8 81 E3 FF 0F 00 00"
+        " 0F B7 F0 48 8B FA 48 8B E9",
+        // fmod_handle_unlock ([rcx+0x114E8] lock + inline release call).
+        "48 83 EC 28 48 8B 89 E8 14 01 00 48 85 C9 74 09 E8 ?? ?? ?? ??"
+        " 85 C0 75 02 33 C0 48 83 C4 28 C3",
+
+        // radio_state_singleton: `mov rcx,[rip+disp32]` at +38 inside a small
+        // RadioState event thunk (unique in .text).
+        "4C 89 44 24 18 48 89 54 24 10 57 48 83 EC 30 48 C7 44 24 20"
+        " FE FF FF FF 48 89 5C 24 40 49 8B D8 48 8B FA 48 8B 0D ?? ?? ?? ??"
+        " 48 85 C9 74 06 E8",
+        /*operand=*/38,
+
+        nullptr,            // radio_set_station_by_name: not mapped for FH4
+
+        nullptr,            // logo_create_2d_raw_texture
+        nullptr, 0,         // logo_texture_system
+        nullptr, 0,         // logo_request_manager
+        nullptr, 0,         // logo_resource_registry
+        nullptr,            // logo_inplace_upload
+
+        nullptr, 0,         // no build overrides
+
+        "ChannelControl::setVolume",
+        "ChannelControl::setMute",
+        "ChannelControl::getNumDSPs",
+        "ChannelControl::getDSP",
+    },
+    /* radio */ {
+        /*state_player_offset=*/0x40,
+        /*state_race_active_a_offset=*/0x68,
+        /*state_race_active_b_offset=*/0x6C,
+        /*state_menu_open_offset=*/0x76,
+        /*state_race_restart_menu_offset=*/0x88,   // unused (marker disabled)
+        /*player_selected_station_offset=*/0x50,
+        /*player_stinger_marker_offset=*/{0x130, 0x1E0, 0x290, 0x340, 0x3F0},  // unused
+        /*race_menu_stinger_marker=*/0x8A4CE41Bu,  // unused
+        /*station_name_offset=*/0x200,
+        /*sound_system_backref_offset=*/0xD8,
+        /*station_name_streamer=*/"Timeless FM",   // replaced by g_fh4_station
+        /*station_name_spotify=*/"Spotify Radio",
+        // FH4 never shipped the legacy media install; media-free mode is the
+        // only supported path, so this sentinel never matches a real sample.
+        /*wired_sound_name=*/"HZ4_SPOTIFY_RADIO_UNUSED",
+        /*stream_sample_offset=*/0x40,
+        /*sample_props_offset=*/0x10,
+        /*has_race_restart_marker=*/false,
+        /*has_race_stinger_marker=*/false,
     },
 };
 
@@ -206,6 +296,7 @@ void detect_once() {
     GameId id = GameId::Unknown;
     if (_wcsicmp(base, kFH6.exe_name) == 0) id = GameId::FH6;
     else if (_wcsicmp(base, kFH5.exe_name) == 0) id = GameId::FH5;
+    else if (_wcsicmp(base, kFH4.exe_name) == 0) id = GameId::FH4;
 
     g_detected = id;
     g_detected_done = true;
@@ -216,6 +307,7 @@ void detect_once() {
     }
     const char* label = (id == GameId::FH6) ? "FH6"
                       : (id == GameId::FH5) ? "FH5"
+                      : (id == GameId::FH4) ? "FH4"
                       : "Unknown (defaulting to FH6 profile)";
     log::info(std::string("[profile] host=") + nbase + " -> " + label);
 }
@@ -224,6 +316,15 @@ void detect_once() {
 
 const GameProfile& fh6_profile() { return kFH6; }
 const GameProfile& fh5_profile() { return kFH5; }
+const GameProfile& fh4_profile() { return kFH4; }
+
+void set_fh4_target_station(const char* name) {
+    if (name && *name) g_fh4_station = name;
+    kFH4.radio.station_name_streamer = g_fh4_station.c_str();
+    log::info("[profile] FH4 target station = \"" + g_fh4_station + "\"");
+}
+
+const char* fh4_target_station() { return g_fh4_station.c_str(); }
 
 GameId detect_game_id() {
     std::call_once(g_detect_once, detect_once);
@@ -233,6 +334,7 @@ GameId detect_game_id() {
 const GameProfile& profile_for(GameId id) {
     switch (id) {
         case GameId::FH5: return kFH5;
+        case GameId::FH4: return kFH4;
         case GameId::FH6: return kFH6;
         default:          return kFH6;  // preserve FH6 behavior on unknown host
     }

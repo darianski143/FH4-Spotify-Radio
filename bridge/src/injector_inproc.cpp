@@ -353,6 +353,11 @@ static int scan_region_validated(uintptr_t start, uintptr_t stop,
     }
 }
 
+// Per-game radio layout (see game_profile.h).
+static inline const RadioProfile& radio_layout() {
+    return active_profile().radio;
+}
+
 static std::string hex(uintptr_t v) {
     char buf[20];
     snprintf(buf, sizeof(buf), "0x%llX", (unsigned long long)v);
@@ -4827,7 +4832,8 @@ void InProcessInjector::parse_pe_sections() {
     for (WORD i = 0; i < nt->FileHeader.NumberOfSections; i++) {
         const auto& sec = first[i];
         if (strncmp(reinterpret_cast<const char*>(sec.Name), ".text", 8) == 0) {
-            text_size_ = sec.Misc.VirtualSize;
+            // FH4 has a second, smaller protector ".text"; keep the main one.
+            if (sec.Misc.VirtualSize > text_size_) text_size_ = sec.Misc.VirtualSize;
         }
         if (strncmp(reinterpret_cast<const char*>(sec.Name), ".rdata", 8) == 0) {
             rdata_offset_ = sec.VirtualAddress;
@@ -4947,33 +4953,29 @@ bool InProcessInjector::discover_addresses() {
         for (size_t i = 0; i + needle_len < module_size_; i++) {
             if (memcmp(image + i, needle, needle_len) != 0) continue;
 
-            // Check for "_Ref_count_obj2" before this match
-            size_t lookback = std::min(i, (size_t)128);
-            bool has_refcount = false;
-            for (size_t b = 0; b + 15 <= lookback; b++) {
-                if (memcmp(image + i - lookback + b, "_Ref_count_obj2", 15) == 0) {
-                    has_refcount = true;
-                    break;
-                }
-            }
-            if (!has_refcount) continue;
-
-            // Walk back to ".?AV" prefix (typedesc.name start)
-            for (size_t b = 1; b < lookback; b++) {
-                if (image[i - b] == '.' && i - b + 3 < module_size_ &&
-                    image[i - b + 1] == '?' &&
-                    image[i - b + 2] == 'A' &&
-                    image[i - b + 3] == 'V') {
-                    typedesc_addr = module_base_ + (i - b) - 0x10;
-                    goto found_typedesc;
-                }
+            // Must be the name of the shared_ptr control block for
+            // RadioStreamFmod: ".?AV?$_Ref_count_obj2@VRadioStreamFmod@@@std@@"
+            // (FH5/FH6, newer STL) or ".?AV?$_Ref_count_obj@VRadioStreamFmod@@@std@@"
+            // (FH4, older STL). Match the exact prefix right before the needle so
+            // a neighbouring plain ".?AVRadioStreamFmod@@" can't be picked up.
+            static constexpr const char* kPrefixes[] = {
+                ".?AV?$_Ref_count_obj2@V",
+                ".?AV?$_Ref_count_obj@V",
+            };
+            for (const char* prefix : kPrefixes) {
+                const size_t plen = strlen(prefix);
+                if (i < plen) continue;
+                if (memcmp(image + i - plen, prefix, plen) != 0) continue;
+                if (i - plen < 0x10) continue;
+                typedesc_addr = module_base_ + (i - plen) - 0x10;
+                goto found_typedesc;
             }
         }
     }
 found_typedesc:
 
     if (!typedesc_addr) {
-        log::warn("[inject] Could not find _Ref_count_obj2<RadioStreamFmod> typedesc.");
+        log::warn("[inject] Could not find _Ref_count_obj(2)<RadioStreamFmod> typedesc.");
         return false;
     }
 
@@ -5110,14 +5112,18 @@ found_typedesc:
                           + " FMOD Sound*=" + hex(fmod_ptr));
 
                 uintptr_t ptr1 = 0;
-                if (!safe_read_qword(inst + 0x58, ptr1) || ptr1 == 0) {
-                    log::warn("[inject] Chain broken at refcount+0x58");
+                if (!safe_read_qword(inst + radio_layout().stream_sample_offset, ptr1) ||
+                    ptr1 == 0) {
+                    log::warn("[inject] Chain broken at refcount+"
+                              + hex(radio_layout().stream_sample_offset));
                     continue;
                 }
 
                 uintptr_t ptr2 = 0;
-                if (!safe_read_qword(ptr1 + 0x18, ptr2) || ptr2 == 0) {
-                    log::warn("[inject] Chain broken at deref+0x18");
+                if (!safe_read_qword(ptr1 + radio_layout().sample_props_offset, ptr2) ||
+                    ptr2 == 0) {
+                    log::warn("[inject] Chain broken at deref+"
+                              + hex(radio_layout().sample_props_offset));
                     continue;
                 }
 
@@ -5167,10 +5173,12 @@ bool InProcessInjector::refresh_sample_properties() {
         addrs_.active_radio_stream = inst;
 
         uintptr_t ptr1 = 0;
-        if (!safe_read_qword(inst + 0x58, ptr1) || ptr1 == 0) continue;
+        if (!safe_read_qword(inst + radio_layout().stream_sample_offset, ptr1) ||
+            ptr1 == 0) continue;
 
         uintptr_t ptr2 = 0;
-        if (!safe_read_qword(ptr1 + 0x18, ptr2) || ptr2 == 0) continue;
+        if (!safe_read_qword(ptr1 + radio_layout().sample_props_offset, ptr2) ||
+            ptr2 == 0) continue;
 
         addrs_.sample_properties = ptr2;
         return true;
@@ -6310,9 +6318,6 @@ bool InProcessInjector::write_game_string(uintptr_t addr, const std::string& tex
 //
 // The wired-sound name (radio_layout().wired_sound_name) is the SoundName
 // fallback sentinel and must match installer.py WIRED_SOUNDNAME for that game.
-static inline const RadioProfile& radio_layout() {
-    return active_profile().radio;
-}
 
 bool InProcessInjector::is_spotify_station_active() const {
     std::lock_guard lock(mtx_);
@@ -6335,8 +6340,10 @@ bool InProcessInjector::spotify_radio_stream_handle(uintptr_t& wrapper,
 
         uintptr_t ptr1 = 0;
         uintptr_t props = 0;
-        if (!safe_read_qword(inst + 0x58, ptr1) || ptr1 == 0) continue;
-        if (!safe_read_qword(ptr1 + 0x18, props) || props == 0) continue;
+        if (!safe_read_qword(inst + radio_layout().stream_sample_offset, ptr1) ||
+            ptr1 == 0) continue;
+        if (!safe_read_qword(ptr1 + radio_layout().sample_props_offset, props) ||
+            props == 0) continue;
 
         auto sound = read_game_string(props + 0x10);
         if (!sound || sound->empty()) continue;
@@ -6654,6 +6661,7 @@ bool InProcessInjector::is_race_active_locked() const {
 }
 
 bool InProcessInjector::is_race_restart_menu_active_locked() const {
+    if (!radio_layout().has_race_restart_marker) return false;
     if (!is_race_active_locked()) return false;
 
     uintptr_t state = 0;
@@ -6667,6 +6675,7 @@ bool InProcessInjector::is_race_restart_menu_active_locked() const {
 }
 
 bool InProcessInjector::is_race_stinger_menu_active() const {
+    if (!radio_layout().has_race_stinger_marker) return false;
     std::lock_guard lock(mtx_);
     uintptr_t state = 0;
     uintptr_t player = 0;
@@ -6768,8 +6777,9 @@ InProcessInjector::radio_stream_debug_snapshot() const {
                    e.fmod_sound != 0;
 
         uintptr_t ptr1 = 0;
-        if (safe_read_qword(inst + 0x58, ptr1) && ptr1) {
-            safe_read_qword(ptr1 + 0x18, e.sample_properties);
+        if (safe_read_qword(inst + radio_layout().stream_sample_offset, ptr1) && ptr1) {
+            safe_read_qword(ptr1 + radio_layout().sample_props_offset,
+                            e.sample_properties);
         }
         if (e.sample_properties) {
             auto sound = read_game_string(e.sample_properties + 0x10);

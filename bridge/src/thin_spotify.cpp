@@ -954,7 +954,6 @@ void ThinSpotify::capture_thread_fn() {
         if (step > ladder.back()) ladder.push_back(step);
     }
     size_t rung = 0;
-    bool pre_volume_capture = false;
     std::set<DWORD> touched_tree;
 
     auto target_volume = [&]() -> float {
@@ -1070,7 +1069,7 @@ void ThinSpotify::capture_thread_fn() {
             const float vol = attenuate ? target_volume() : 1.0f;
             const bool mute = mode.kind == AudioMode::Mute ||
                               (mode.kind == AudioMode::Attenuate && !is_float);
-            const float gain = (attenuate && !pre_volume_capture) ? 1.0f / vol : 1.0f;
+            const float gain = attenuate ? 1.0f / vol : 1.0f;
 
             if (now - last_maint > std::chrono::seconds(1)) {
                 last_maint = now;
@@ -1078,12 +1077,11 @@ void ThinSpotify::capture_thread_fn() {
                     touched_tree = process_tree(pid);
                     set_tree_session_volume(touched_tree, vol, mute);
                 }
-                // Capture done before the session volume? Then do not boost.
-                if (attenuate && !pre_volume_capture && window_raw_peak > vol * 4.0f &&
-                    vol < 0.2f) {
-                    pre_volume_capture = true;
-                    log::info("[thin] capture is taken before the session volume; "
-                              "gain compensation disabled");
+                // Process loopback captures after the session volume (verified
+                // in game). A loud window here only means someone moved the
+                // browser's slider in the volume mixer; it is put back above.
+                if (attenuate && window_raw_peak > vol * 4.0f && vol < 0.2f) {
+                    log::info("[thin] browser volume was changed externally; restored");
                 }
                 window_raw_peak = 0.0f;
 

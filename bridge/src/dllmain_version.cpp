@@ -26,6 +26,7 @@
 #include <filesystem>
 #include <string>
 #include <thread>
+#include <vector>
 
 #include "bridge_state.h"
 #include "config.h"
@@ -263,6 +264,127 @@ void driving_sampler(bridge::FmodInject& fmod_inject,
     }
 }
 
+// FH4's UI fonts (media/ui/Fonts.zip, Horizon_A..E) have no glyphs for the
+// Romanian comma-below letters or for a-breve, so they render as boxes. Map
+// them to look-alikes the fonts do contain: s-cedilla, t-caron, a-tilde (the
+// usual pre-Unicode Romanian substitutes). a-circumflex / i-circumflex exist.
+std::string fold_for_fh4_font(std::string s) {
+    struct Pair { const char* from; const char* to; };
+    static const Pair kMap[] = {
+        {"\xC8\x99", "\xC5\x9F"},  // s comma -> s cedilla
+        {"\xC8\x98", "\xC5\x9E"},  // S comma -> S cedilla
+        {"\xC8\x9B", "\xC5\xA5"},  // t comma -> t caron
+        {"\xC8\x9A", "\xC5\xA4"},  // T comma -> T caron
+        {"\xC5\xA3", "\xC5\xA5"},  // t cedilla -> t caron
+        {"\xC5\xA2", "\xC5\xA4"},  // T cedilla -> T caron
+        {"\xC4\x83", "\xC3\xA3"},  // a breve -> a tilde
+        {"\xC4\x82", "\xC3\x83"},  // A breve -> A tilde
+    };
+    for (const auto& m : kMap) {
+        size_t pos = 0;
+        while ((pos = s.find(m.from, pos)) != std::string::npos) {
+            s.replace(pos, 2, m.to);
+            pos += 2;
+        }
+    }
+    return s;
+}
+
+std::string hud_text(std::string s) {
+    if (bridge::active_profile().id == bridge::GameId::FH4) return fold_for_fh4_font(std::move(s));
+    return s;
+}
+
+// FH4: show "Spotify" instead of the taken-over station's name in the menus.
+// The UI reads station names from the loaded localization table (UTF-16,
+// "...Hospital Records\0Timeless FM\0NOT USED..."). Overwrite that one entry
+// in place (same or shorter length, NUL padded). The mod's own station
+// detection reads the station object's separate UTF-8 name, so it is
+// unaffected. Reads go through ReadProcessMemory so a region freed during the
+// scan cannot crash the game.
+void fh4_station_rename_loop(std::string station, std::wstring replacement) {
+    using namespace std::chrono_literals;
+    std::wstring wname(station.begin(), station.end());  // station names are ASCII
+    std::vector<wchar_t> needle;
+    needle.push_back(L'\0');
+    needle.insert(needle.end(), wname.begin(), wname.end());
+    needle.push_back(L'\0');
+    const std::wstring anchor = L"Horizon Bass Arena";
+    if (replacement.size() > wname.size()) replacement.resize(wname.size());
+    std::vector<wchar_t> patched(wname.size() + 1, L'\0');
+    std::copy(replacement.begin(), replacement.end(), patched.begin());
+
+    HANDLE self = ::GetCurrentProcess();
+    ::SetThreadPriority(::GetCurrentThread(), THREAD_PRIORITY_LOWEST);
+    uintptr_t done_at = 0;
+    int failed_scans = 0;
+    std::this_thread::sleep_for(15s);  // let the localization table load
+    while (g_running.load()) {
+        if (done_at) {
+            // Still patched? (Language change reloads the table.)
+            wchar_t cur[64] = {};
+            SIZE_T n = 0;
+            size_t bytes = std::min<size_t>(patched.size(), 63) * sizeof(wchar_t);
+            if (::ReadProcessMemory(self, (LPCVOID)done_at, cur, bytes, &n) && n == bytes &&
+                std::equal(patched.begin(), patched.begin() + bytes / sizeof(wchar_t), cur)) {
+                for (int i = 0; i < 300 && g_running.load(); ++i) std::this_thread::sleep_for(100ms);
+                continue;
+            }
+            done_at = 0;
+        }
+        int patched_count = 0;
+        MEMORY_BASIC_INFORMATION mbi{};
+        uintptr_t addr = 0x10000;
+        std::vector<wchar_t> buf;
+        while (g_running.load() &&
+               ::VirtualQuery((LPCVOID)addr, &mbi, sizeof(mbi)) == sizeof(mbi)) {
+            uintptr_t base = (uintptr_t)mbi.BaseAddress;
+            size_t size = mbi.RegionSize;
+            addr = base + size;
+            if (mbi.State != MEM_COMMIT || mbi.Type != MEM_PRIVATE ||
+                mbi.Protect != PAGE_READWRITE || size > (512u << 20)) continue;
+            buf.resize(size / sizeof(wchar_t));
+            SIZE_T got = 0;
+            if (!::ReadProcessMemory(self, (LPCVOID)base, buf.data(), size, &got)) continue;
+            auto end = buf.begin() + got / sizeof(wchar_t);
+            auto it = buf.begin();
+            while ((it = std::search(it, end, needle.begin(), needle.end())) != end) {
+                size_t idx = (size_t)(it - buf.begin());
+                // Must be the station-name table: a sibling station nearby.
+                size_t lo = idx > 1024 ? idx - 1024 : 0;
+                size_t hi = std::min<size_t>(idx + 1024, (size_t)(end - buf.begin()));
+                bool table = std::search(buf.begin() + lo, buf.begin() + hi,
+                                         anchor.begin(), anchor.end()) != buf.begin() + hi;
+                if (table) {
+                    uintptr_t at = base + (idx + 1) * sizeof(wchar_t);
+                    SIZE_T w = 0;
+                    if (::WriteProcessMemory(self, (LPVOID)at, patched.data(),
+                                             patched.size() * sizeof(wchar_t), &w)) {
+                        ++patched_count;
+                        done_at = at;
+                    }
+                }
+                it += needle.size();
+            }
+            buf.clear();
+            buf.shrink_to_fit();
+        }
+        if (!patched_count && ++failed_scans >= 5) {
+            bridge::log::warn("[fh4-name] station name not found in the localization table; "
+                              "menus keep the original name");
+            return;
+        }
+        if (patched_count) {
+            failed_scans = 0;
+            bridge::log::info("[fh4-name] station \"" + station + "\" shown as Spotify in menus ("
+                              + std::to_string(patched_count) + " entr"
+                              + (patched_count == 1 ? "y" : "ies") + ")");
+        }
+        for (int i = 0; i < 300 && g_running.load(); ++i)
+            std::this_thread::sleep_for(100ms);
+    }
+}
+
 void metadata_pump(bridge::InProcessInjector& injector,
                    bridge::SourceManager& sources,
                    bridge::PlaybackOptionsStore& options,
@@ -294,14 +416,14 @@ void metadata_pump(bridge::InProcessInjector& injector,
             next_metadata_write = now + kMetadataWriteInterval;
             if (!lt.title.empty()) {
                 injector.push_metadata(
-                    bridge::truncate_metadata_text(
+                    hud_text(bridge::truncate_metadata_text(
                         lt.title,
                         opts.metadata_truncation_enabled,
-                        opts.metadata_truncation_length),
-                    bridge::truncate_metadata_text(
+                        opts.metadata_truncation_length)),
+                    hud_text(bridge::truncate_metadata_text(
                         lt.artist,
                         opts.metadata_truncation_enabled,
-                        opts.metadata_truncation_length));
+                        opts.metadata_truncation_length)));
             }
         }
         injector.fh5_logo_diag();  // DIAG/FH5-only read-only logo-resource inspection
@@ -705,6 +827,12 @@ DWORD WINAPI init_thread_proc(LPVOID) {
     std::thread sampler(status_sampler, std::ref(injector), std::ref(fmod_inject),
                         std::ref(sources), std::ref(store));
     std::thread driving(driving_sampler, std::ref(fmod_inject), std::ref(store));
+    std::thread station_rename;
+    if (bridge::active_profile().id == bridge::GameId::FH4) {
+        station_rename = std::thread(fh4_station_rename_loop,
+                                     std::string(bridge::fh4_target_station()),
+                                     std::wstring(L"Spotify"));
+    }
     std::thread pump(metadata_pump, std::ref(injector), std::ref(sources),
                      std::ref(options), logo_dir);
 
@@ -763,6 +891,7 @@ DWORD WINAPI init_thread_proc(LPVOID) {
     if (sampler.joinable()) sampler.join();
     if (driving.joinable()) driving.join();
     if (pump.joinable())    pump.join();
+    if (station_rename.joinable()) station_rename.join();
 
     airplay.stop();
     thin_spotify.stop();

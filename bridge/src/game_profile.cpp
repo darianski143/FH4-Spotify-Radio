@@ -114,6 +114,8 @@ const GameProfile kFH6 = {
         /*sample_props_offset=*/0x18,
         /*has_race_restart_marker=*/true,
         /*has_race_stinger_marker=*/true,
+        /*channel_from_pool=*/false, 0, 0, 0, 0, 0, 0, 0,
+        /*has_channel_garage_floats=*/true,
     },
 };
 
@@ -191,6 +193,8 @@ const GameProfile kFH5 = {
         /*sample_props_offset=*/0x18,
         /*has_race_restart_marker=*/true,
         /*has_race_stinger_marker=*/true,
+        /*channel_from_pool=*/false, 0, 0, 0, 0, 0, 0, 0,
+        /*has_channel_garage_floats=*/true,
     },
 };
 
@@ -273,6 +277,17 @@ GameProfile kFH4 = {
         /*sample_props_offset=*/0x10,
         /*has_race_restart_marker=*/false,
         /*has_race_stinger_marker=*/false,
+        // Verified live: radio channel = pool entry whose ChannelI+0x1D8 ->
+        // +0x28 equals the stream Sound's sample sound at Sound+0xA8.
+        /*channel_from_pool=*/true,
+        /*sys_channel_pool_offset=*/0x1B8,
+        /*sys_channel_count_offset=*/0x1B0,
+        /*channel_stride=*/0x238,
+        /*channel_handle_offset=*/0x50,
+        /*channel_real_offset=*/0x1D8,
+        /*real_sound_offset=*/0x28,
+        /*sound_stream_sample_offset=*/0xA8,
+        /*has_channel_garage_floats=*/false,
     },
 };
 

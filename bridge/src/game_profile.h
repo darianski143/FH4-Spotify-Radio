@@ -106,6 +106,24 @@ struct RadioProfile {
     // queries fail closed (return false) instead of reading unverified fields.
     bool has_race_restart_marker;
     bool has_race_stinger_marker;
+
+    // FH4: RadioStreamFmod+0x30 is not an FMOD channel handle, and the game
+    // keeps no copy of it. The live channel is found instead by walking the
+    // FMOD SystemI channel pool for the ChannelI whose real channel plays the
+    // radio stream's sample sound. All offsets are FMOD-build specific.
+    // When channel_from_pool is false the FH6/FH5 inst+0x30 handle is used.
+    bool      channel_from_pool;
+    uintptr_t sys_channel_pool_offset;    // SystemI -> ChannelI[] base
+    uintptr_t sys_channel_count_offset;   // SystemI -> int32 count
+    uintptr_t channel_stride;             // sizeof(ChannelI)
+    uintptr_t channel_handle_offset;      // ChannelI -> encoded handle (u32)
+    uintptr_t channel_real_offset;        // ChannelI -> ChannelReal*
+    uintptr_t real_sound_offset;          // ChannelReal -> SoundI* playing
+    uintptr_t sound_stream_sample_offset; // stream SoundI -> sample SoundI*
+
+    // FH6 garage heuristic reads ChannelI+0x508/+0x568 floats. Those offsets
+    // lie past FH4's 0x238-byte ChannelI, so the heuristic is FH6/FH5-only.
+    bool has_channel_garage_floats;
 };
 
 struct GameProfile {

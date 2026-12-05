@@ -4851,7 +4851,10 @@ std::vector<uintptr_t> InProcessInjector::scan_heap(uintptr_t target_vtable) con
     uintptr_t addr = 0;
     size_t bytes_scanned = 0;
     size_t regions_scanned = 0;
-    constexpr size_t MAX_REGION = 64 * 1024 * 1024;
+    // FH4 keeps the radio streams in a single ~450 MB private heap region, so
+    // the old 64 MB cap skipped them entirely. Scanning is a cheap 16-byte
+    // stride compare and stops at the first region with validated hits.
+    constexpr size_t MAX_REGION = 2048ull * 1024 * 1024;
 
     while (::VirtualQuery(reinterpret_cast<LPCVOID>(addr), &mbi, sizeof(mbi))) {
         uintptr_t base = reinterpret_cast<uintptr_t>(mbi.BaseAddress);
@@ -6324,6 +6327,34 @@ bool InProcessInjector::is_spotify_station_active() const {
     return is_spotify_station_active_locked();
 }
 
+// FH4: locate the FMOD ChannelI that is playing `stream_sound` (the radio
+// RadioStreamFmod Sound*) and return its public encoded handle. Walks the
+// SystemI channel pool; see RadioProfile::channel_from_pool.
+static bool find_pool_channel_for_sound(uintptr_t stream_sound, uint32_t& out_handle) {
+    const RadioProfile& rl = radio_layout();
+    uintptr_t sys = 0, pool = 0, sample = 0;
+    uint32_t count = 0;
+    if (!safe_read_qword(stream_sound + rl.sound_system_backref_offset, sys) || !sys) return false;
+    if (!safe_read_qword(stream_sound + rl.sound_stream_sample_offset, sample) || !sample) return false;
+    if (!safe_read_qword(sys + rl.sys_channel_pool_offset, pool) || !pool) return false;
+    if (!safe_read_u32(sys + rl.sys_channel_count_offset, count) || count == 0 || count > 4096) return false;
+    for (uint32_t i = 0; i < count; ++i) {
+        const uintptr_t ch = pool + static_cast<uintptr_t>(i) * rl.channel_stride;
+        uint32_t h = 0;
+        if (!safe_read_u32(ch + rl.channel_handle_offset, h)) return false;
+        // Live handles have bit 0 set and encode their own pool index.
+        if (!(h & 1u) || ((h >> 17) & 0xFFFu) != i) continue;
+        uintptr_t real = 0, playing = 0;
+        if (!safe_read_qword(ch + rl.channel_real_offset, real) || !real) continue;
+        if (!safe_read_qword(real + rl.real_sound_offset, playing)) continue;
+        if (playing == sample || playing == stream_sound) {
+            out_handle = h;
+            return true;
+        }
+    }
+    return false;
+}
+
 bool InProcessInjector::spotify_radio_stream_handle(uintptr_t& wrapper,
                                                     uint32_t& handle,
                                                     bool& has_sound,
@@ -6336,7 +6367,8 @@ bool InProcessInjector::spotify_radio_stream_handle(uintptr_t& wrapper,
 
     for (uintptr_t inst : addrs_.radio_stream_instances) {
         uint32_t h = 0;
-        if (!safe_read_u32(inst + 0x30, h) || h == 0) continue;
+        if (!safe_read_u32(inst + 0x30, h)) continue;
+        if (h == 0 && !radio_layout().channel_from_pool) continue;
 
         uintptr_t ptr1 = 0;
         uintptr_t props = 0;
@@ -6359,9 +6391,14 @@ bool InProcessInjector::spotify_radio_stream_handle(uintptr_t& wrapper,
         if (!media_free && *sound != radio_layout().wired_sound_name) continue;
 
         uintptr_t snd = 0;
+        has_sound = safe_read_qword(inst + 0x18, snd) && snd != 0;
+        if (radio_layout().channel_from_pool) {
+            uint32_t pooled = 0;
+            if (!has_sound || !find_pool_channel_for_sound(snd, pooled)) continue;
+            h = pooled;
+        }
         wrapper = inst;
         handle = h;
-        has_sound = safe_read_qword(inst + 0x18, snd) && snd != 0;
         return true;
     }
 

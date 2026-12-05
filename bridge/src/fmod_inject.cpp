@@ -915,10 +915,14 @@ bool FmodInject::resolve_native_r10_channel(void** out_channel_i) {
     uintptr_t send_state = 0;
     uint32_t send_tail_nonzero = 0;
     uint64_t send_tail_hash = 1469598103934665603ull;
-    safe_read_dword(channel_addr + 0x508, channel_508_bits);
-    safe_read_qword(channel_addr + 0x530, channel_530);
-    safe_read_dword(channel_addr + 0x568, channel_568_bits);
-    if (safe_read_qword(channel_addr + 0x1C0, send_state) && send_state) {
+    const bool garage_floats = active_profile().radio.has_channel_garage_floats;
+    if (garage_floats) {
+        safe_read_dword(channel_addr + 0x508, channel_508_bits);
+        safe_read_qword(channel_addr + 0x530, channel_530);
+        safe_read_dword(channel_addr + 0x568, channel_568_bits);
+    }
+    if (garage_floats &&
+        safe_read_qword(channel_addr + 0x1C0, send_state) && send_state) {
         for (uintptr_t off = 0x0D0; off <= 0x0F8; off += 8) {
             uintptr_t v = 0;
             if (!safe_read_qword(send_state + off, v)) {

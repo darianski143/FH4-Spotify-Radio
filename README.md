@@ -1,5 +1,11 @@
 # spotify-radio
 
+> **Forza Horizon 4 fork:** https://github.com/darianski143/FH4-Spotify-Radio
+> Based on [matkhl/FH6-Spotify-Radio](https://github.com/matkhl/FH6-Spotify-Radio).
+> Adds Forza Horizon 4 support (see [Forza Horizon 4](#forza-horizon-4)) and a
+> Spotify thin client for developer-app logins (see
+> [Spotify thin client](#spotify-thin-client-developer-app)).
+
 An unofficial source-only Forza Horizon 4/5/6 mod that replaces the Streamer
 Mode radio audio path with Spotify Connect, AirPlay, local files, or internet
 radio. Playback is controlled from a LAN web interface.

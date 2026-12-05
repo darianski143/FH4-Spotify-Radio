@@ -64,6 +64,14 @@
   // Spotify OAuth ("Log in with Spotify") flow state.
   let oauthBusy = $state(false);        // /oauth/start request in flight
   let oauthError = $state('');
+
+  // Spotify Developer App (custom Client ID) panel.
+  let devappOpen = $state(false);
+  let devappInfo = $state({ clientId: '', custom: false, redirectUri: '' });
+  let devappInput = $state('');
+  let devappBusy = $state(false);
+  let devappMsg = $state('');
+  let devappErr = $state(false);
   let local    = $derived(s.local ?? {
     ready: false,
     playing: false,
@@ -316,6 +324,18 @@
     'oauth.opening': 'Opening Spotify…',
     'oauth.failed': 'Login failed — try again',
     'aria.loginSpotify': 'Log in with Spotify',
+    'devapp.title': "Spotify Developer App",
+    'devapp.using': "Using your app {id}",
+    'devapp.default': "Using the default Spotify client",
+    'devapp.help': "Create an app on developer.spotify.com (Web API + Web Playback SDK), add this Redirect URI, then paste its Client ID here and log in.",
+    'devapp.redirect': "Redirect URI",
+    'devapp.clientId': "Client ID",
+    'devapp.save': "Save",
+    'devapp.reset': "Use default",
+    'devapp.login': "Log in with my app",
+    'devapp.saved': "Saved \u2014 now log in with your app",
+    'devapp.invalid': "Client ID must be 32 hex characters",
+    'devapp.copy': "Copy",
     'footer.creditWarning': 'Unverified UI credit',
     'options.language': 'Language',
     'options.menuPlayback': 'Menu playback',
@@ -1181,6 +1201,7 @@
   }
 
   onMount(() => {
+    loadDevApp();
     const cleanupState = init();
     loadAvailableLocales();
 
@@ -2169,6 +2190,44 @@
     } finally {
       oauthBusy = false;
     }
+  }
+
+  async function loadDevApp() {
+    try {
+      const res = await fetch('/api/spotify/devapp', { cache: 'no-store' });
+      if (!res.ok) return;
+      devappInfo = await res.json();
+      devappInput = devappInfo.clientId || '';
+    } catch {}
+  }
+
+  async function saveDevApp(clear = false) {
+    if (devappBusy) return;
+    const id = clear ? '' : devappInput.trim();
+    if (id && !/^[0-9a-fA-F]{32}$/.test(id)) {
+      devappMsg = t('devapp.invalid'); devappErr = true; return;
+    }
+    devappBusy = true; devappMsg = ''; devappErr = false;
+    try {
+      const res = await fetch('/api/spotify/devapp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ clientId: id }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'http ' + res.status);
+      devappInfo = data;
+      devappInput = data.clientId || '';
+      devappMsg = id ? t('devapp.saved') : '';
+    } catch (e) {
+      devappMsg = String(e.message || e); devappErr = true;
+    } finally {
+      devappBusy = false;
+    }
+  }
+
+  function copyRedirectUri() {
+    try { navigator.clipboard?.writeText(devappInfo.redirectUri); } catch {}
   }
 
   async function refreshLocalPanel() {
@@ -3201,6 +3260,49 @@
           </div>
         </div>
       {:else}
+        <div class="devapp">
+          <button type="button" class="devapp-toggle"
+                  aria-expanded={devappOpen}
+                  onclick={() => { devappOpen = !devappOpen; if (devappOpen) loadDevApp(); }}>
+            <span class="material-icon" aria-hidden="true">developer_mode</span>
+            <span>{t('devapp.title')}</span>
+            <span class="devapp-state">{devappInfo.custom
+              ? t('devapp.using', { id: devappInfo.clientId.slice(0, 6) + '…' })
+              : t('devapp.default')}</span>
+            <span class="material-icon" aria-hidden="true">{devappOpen ? 'expand_less' : 'expand_more'}</span>
+          </button>
+          {#if devappOpen}
+            <div class="devapp-body">
+              <p class="devapp-help">{t('devapp.help')}</p>
+              <label class="devapp-label" for="devapp-redirect">{t('devapp.redirect')}</label>
+              <div class="devapp-row">
+                <input id="devapp-redirect" class="devapp-input" readonly value={devappInfo.redirectUri} />
+                <button type="button" class="devapp-btn" onclick={copyRedirectUri}>{t('devapp.copy')}</button>
+              </div>
+              <label class="devapp-label" for="devapp-client">{t('devapp.clientId')}</label>
+              <div class="devapp-row">
+                <input id="devapp-client" class="devapp-input" spellcheck="false" autocomplete="off"
+                       maxlength="32" placeholder="0123456789abcdef0123456789abcdef"
+                       bind:value={devappInput} />
+                <button type="button" class="devapp-btn" disabled={devappBusy}
+                        onclick={() => saveDevApp(false)}>{t('devapp.save')}</button>
+              </div>
+              <div class="devapp-row devapp-actions">
+                <button type="button" class="oauth-btn" disabled={oauthBusy || !devappInfo.custom}
+                        onclick={startSpotifyOAuth}>
+                  <span class="material-icon" aria-hidden="true">login</span>
+                  <span>{oauthBusy ? t('oauth.opening') : t('devapp.login')}</span>
+                </button>
+                {#if devappInfo.custom}
+                  <button type="button" class="devapp-btn devapp-link" disabled={devappBusy}
+                          onclick={() => saveDevApp(true)}>{t('devapp.reset')}</button>
+                {/if}
+              </div>
+              {#if devappMsg}<div class={devappErr ? 'oauth-error' : 'devapp-ok'}>{devappMsg}</div>{/if}
+              {#if oauthError}<div class="oauth-error">{oauthError}</div>{/if}
+            </div>
+          {/if}
+        </div>
         {#if spotifyIcon === 'connect'}
           <div class="np np-prompt">
             <div class="np-icon">
@@ -4462,6 +4564,74 @@
     color: #e2554b;
     text-align: center;
   }
+
+  /* Spotify Developer App (custom Client ID) panel. */
+  .devapp {
+    width: 100%;
+    max-width: min(92%, 420px);
+    margin: 0 auto 0.6rem;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.03);
+  }
+  .devapp-toggle {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    width: 100%;
+    padding: 0.5rem 0.75rem;
+    border: none;
+    background: none;
+    color: var(--text-primary, #fff);
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+    text-align: left;
+  }
+  .devapp-toggle .material-icon { font-size: 18px; line-height: 1; }
+  .devapp-state {
+    margin-left: auto;
+    font-weight: 400;
+    color: var(--text-secondary);
+    font-size: 0.75rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .devapp-body {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+    padding: 0 0.75rem 0.75rem;
+  }
+  .devapp-help { margin: 0; font-size: 0.75rem; line-height: 1.35; color: var(--text-secondary); }
+  .devapp-label { font-size: 0.7rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-secondary); }
+  .devapp-row { display: flex; gap: 0.4rem; align-items: center; }
+  .devapp-actions { justify-content: space-between; margin-top: 0.2rem; }
+  .devapp-input {
+    flex: 1;
+    min-width: 0;
+    padding: 0.4rem 0.55rem;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 8px;
+    background: rgba(0, 0, 0, 0.35);
+    color: #fff;
+    font: 500 0.78rem ui-monospace, SFMono-Regular, Consolas, monospace;
+  }
+  .devapp-input:focus { outline: 2px solid #1DB954; outline-offset: 1px; }
+  .devapp-btn {
+    padding: 0.38rem 0.75rem;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.06);
+    color: #fff;
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .devapp-btn:disabled { opacity: 0.55; cursor: default; }
+  .devapp-link { border-color: transparent; background: none; color: var(--text-secondary); }
+  .devapp-ok { font-size: 0.8rem; color: #1DB954; }
 
   .local-widget {
     position: relative;

@@ -6,6 +6,7 @@
 #include <bcrypt.h>
 #include <winhttp.h>
 
+#include <fstream>
 #include <mutex>
 #include <string>
 #include <vector>
@@ -19,7 +20,7 @@ namespace {
 
 // Spotify's public desktop ("keymaster") client_id — the same one librespot,
 // go-librespot and spotifyd use for the OAuth path. No registration / user cap.
-constexpr const char* kClientId = "65b708073fc0480ea92a077233ca87bd";
+constexpr const char* kDefaultClientId = "65b708073fc0480ea92a077233ca87bd";
 constexpr const char* kScopes =
     "streaming app-remote-control user-read-email user-read-private";
 constexpr const char* kAuthorizeBase = "https://accounts.spotify.com/authorize";
@@ -28,6 +29,27 @@ std::mutex g_mtx;
 std::string g_verifier;     // PKCE code_verifier for the in-flight attempt
 std::string g_state;        // CSRF state
 std::string g_redirect_uri; // redirect used at authorize time (must match exchange)
+std::string g_custom_client_id;          // user's developer app, empty = default
+std::filesystem::path g_client_id_file;  // persisted custom Client ID
+std::string g_attempt_client_id;         // client id of the in-flight attempt
+
+bool valid_client_id(const std::string& id) {
+    if (id.size() != 32) return false;
+    for (char ch : id) {
+        bool hex = (ch >= '0' && ch <= '9') || (ch >= 'a' && ch <= 'f') ||
+                   (ch >= 'A' && ch <= 'F');
+        if (!hex) return false;
+    }
+    return true;
+}
+
+std::string trim(std::string v) {
+    auto ws = [](char ch) { return ch == ' ' || ch == '\t' || ch == '\r' || ch == '\n'; };
+    while (!v.empty() && ws(v.back())) v.pop_back();
+    size_t i = 0;
+    while (i < v.size() && ws(v[i])) ++i;
+    return v.substr(i);
+}
 
 std::string base64url(const uint8_t* data, size_t len) {
     static const char tbl[] =
@@ -178,6 +200,62 @@ bool extract_json_string(const std::string& json, const char* key, std::string& 
 
 } // namespace
 
+void init_client_id_store(const std::filesystem::path& file) {
+    std::string id;
+    {
+        std::ifstream f(file);
+        if (f) std::getline(f, id);
+    }
+    // Strip a UTF-8 BOM (Notepad).
+    if (id.size() >= 3 && static_cast<unsigned char>(id[0]) == 0xEF) id = id.substr(3);
+    id = trim(id);
+    std::lock_guard<std::mutex> lk(g_mtx);
+    g_client_id_file = file;
+    g_custom_client_id = valid_client_id(id) ? id : std::string();
+    if (!g_custom_client_id.empty()) {
+        log::info("[oauth] using custom developer Client ID " +
+                  g_custom_client_id.substr(0, 6) + "...");
+    }
+}
+
+std::string client_id() {
+    std::lock_guard<std::mutex> lk(g_mtx);
+    return g_custom_client_id.empty() ? std::string(kDefaultClientId)
+                                      : g_custom_client_id;
+}
+
+bool using_custom_client_id() {
+    std::lock_guard<std::mutex> lk(g_mtx);
+    return !g_custom_client_id.empty();
+}
+
+bool set_client_id(const std::string& raw, std::string& error) {
+    std::string id = trim(raw);
+    if (!id.empty() && !valid_client_id(id)) {
+        error = "Client ID must be 32 hex characters";
+        return false;
+    }
+    std::lock_guard<std::mutex> lk(g_mtx);
+    if (!g_client_id_file.empty()) {
+        std::error_code ec;
+        if (id.empty()) {
+            std::filesystem::remove(g_client_id_file, ec);
+        } else {
+            std::filesystem::create_directories(g_client_id_file.parent_path(), ec);
+            std::ofstream f(g_client_id_file, std::ios::trunc);
+            if (!f) {
+                error = "could not save Client ID";
+                return false;
+            }
+            f << id << "\n";
+        }
+    }
+    g_custom_client_id = id;
+    log::info(id.empty() ? std::string("[oauth] custom Client ID cleared; using default")
+                         : "[oauth] custom developer Client ID set " + id.substr(0, 6) + "...");
+    return true;
+}
+
 std::string build_authorize_url(const std::string& redirect_uri) {
     auto verifier_bytes = random_bytes(48);          // 48 bytes -> 64 b64url chars
     std::string verifier = base64url(verifier_bytes.data(), verifier_bytes.size());
@@ -189,16 +267,18 @@ std::string build_authorize_url(const std::string& redirect_uri) {
     auto state_bytes = random_bytes(16);
     std::string state = base64url(state_bytes.data(), state_bytes.size());
 
+    const std::string cid = client_id();
     {
         std::lock_guard<std::mutex> lk(g_mtx);
         g_verifier = verifier;
         g_state = state;
         g_redirect_uri = redirect_uri;
+        g_attempt_client_id = cid;
     }
 
     std::string url = std::string(kAuthorizeBase) +
         "?response_type=code" +
-        "&client_id=" + url_encode(kClientId) +
+        "&client_id=" + url_encode(cid) +
         "&scope=" + url_encode(kScopes) +
         "&redirect_uri=" + url_encode(redirect_uri) +
         "&state=" + url_encode(state) +
@@ -214,11 +294,13 @@ bool state_matches(const std::string& state) {
 
 bool exchange_code(const std::string& code, std::string& access_token,
                    std::string& error) {
-    std::string verifier, redirect;
+    std::string verifier, redirect, cid;
     {
         std::lock_guard<std::mutex> lk(g_mtx);
         verifier = g_verifier;
         redirect = g_redirect_uri;
+        cid = g_attempt_client_id.empty() ? std::string(kDefaultClientId)
+                                          : g_attempt_client_id;
     }
     if (verifier.empty() || redirect.empty()) {
         error = "no OAuth attempt in progress (start login again)";
@@ -229,7 +311,7 @@ bool exchange_code(const std::string& code, std::string& access_token,
         "grant_type=authorization_code" +
         std::string("&code=") + url_encode(code) +
         "&redirect_uri=" + url_encode(redirect) +
-        "&client_id=" + url_encode(kClientId) +
+        "&client_id=" + url_encode(cid) +
         "&code_verifier=" + url_encode(verifier);
 
     std::string resp;

@@ -13,9 +13,20 @@
 
 #pragma once
 
+#include <filesystem>
 #include <string>
 
 namespace bridge::spotify_oauth {
+
+// Client ID used for the OAuth login. Defaults to Spotify's public desktop
+// ("keymaster") id. The user can register their own app on
+// developer.spotify.com and paste its Client ID in the web UI; it is persisted
+// to `file` (one line) and used for every later login. PKCE, so no secret.
+void init_client_id_store(const std::filesystem::path& file);
+std::string client_id();
+bool using_custom_client_id();
+// Set (32 hex chars) or clear ("" -> back to the default) the custom Client ID.
+bool set_client_id(const std::string& id, std::string& error);
 
 // Build the Spotify authorize URL. Generates and stores a fresh PKCE verifier +
 // CSRF state + the redirect_uri for the subsequent exchange. `redirect_uri` is

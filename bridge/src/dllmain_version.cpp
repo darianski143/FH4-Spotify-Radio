@@ -40,6 +40,7 @@
 #include "server.h"
 #include "source_manager.h"
 #include "spotify_source.h"
+#include "spotify_oauth.h"
 #include "stderr_pump.h"
 #include "vanilla_source.h"
 #include "forza_dataout.h"
@@ -364,6 +365,9 @@ DWORD WINAPI init_thread_proc(LPVOID) {
         station = trim_copy(station);
         bridge::set_fh4_target_station(station.empty() ? nullptr : station.c_str());
     }
+
+    bridge::spotify_oauth::init_client_id_store(
+        dll_dir / "spotify-radio" / "spotify-client-id.txt");
 
     bridge::BridgeStateStore store;
     bool ui_credit_verified = verify_ui_credit_integrity(cfg.ui_dist_dir);

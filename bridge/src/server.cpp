@@ -435,6 +435,49 @@ void run_server(const ServerConfig& cfg,
         return "http://127.0.0.1:" + std::to_string(cfg.port) + "/login";
     };
 
+    // ---- Spotify developer app (custom Client ID) ---------------------------
+    // The user's own app from developer.spotify.com. Its dashboard must list
+    // the loopback redirect URI below. Empty clientId resets to the default.
+    auto devapp_json = [&]() {
+        const bool custom = spotify_oauth::using_custom_client_id();
+        std::string body = "{\"clientId\":";
+        append_json_string(body, custom ? spotify_oauth::client_id() : std::string());
+        body += ",\"custom\":";
+        body += custom ? "true" : "false";
+        body += ",\"redirectUri\":";
+        append_json_string(body, oauth_redirect_uri());
+        body += "}";
+        return body;
+    };
+    svr.Get("/api/spotify/devapp", [&](const httplib::Request&, httplib::Response& res) {
+        res.set_header("Cache-Control", "no-store");
+        res.set_content(devapp_json(), "application/json");
+    });
+    svr.Post("/api/spotify/devapp",
+             [&](const httplib::Request& req, httplib::Response& res) {
+        res.set_header("Cache-Control", "no-store");
+        // Body: {"clientId":"..."} or the bare id.
+        std::string id = req.body;
+        auto k = id.find("\"clientId\"");
+        if (k != std::string::npos) {
+            auto colon = id.find(':', k);
+            auto q1 = colon == std::string::npos ? colon : id.find('"', colon + 1);
+            auto q2 = q1 == std::string::npos ? q1 : id.find('"', q1 + 1);
+            id = (q1 == std::string::npos || q2 == std::string::npos)
+                     ? std::string() : id.substr(q1 + 1, q2 - q1 - 1);
+        }
+        std::string err;
+        if (!spotify_oauth::set_client_id(id, err)) {
+            res.status = 400;
+            std::string body = "{\"error\":";
+            append_json_string(body, err);
+            body += "}";
+            res.set_content(body, "application/json");
+            return;
+        }
+        res.set_content(devapp_json(), "application/json");
+    });
+
     svr.Post("/api/spotify/oauth/start",
              [&](const httplib::Request&, httplib::Response& res) {
         std::string url = spotify_oauth::build_authorize_url(oauth_redirect_uri());

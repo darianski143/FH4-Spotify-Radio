@@ -6355,6 +6355,134 @@ static bool find_pool_channel_for_sound(uintptr_t stream_sound, uint32_t& out_ha
     return false;
 }
 
+std::vector<InProcessInjector::RadioChannel>
+InProcessInjector::live_radio_channels() const {
+    std::vector<RadioChannel> out;
+    if (!radio_layout().channel_from_pool) return out;
+    std::lock_guard lock(mtx_);
+    if (!discovery_done_.load()) return out;
+    for (uintptr_t inst : addrs_.radio_stream_instances) {
+        uintptr_t snd = 0;
+        if (!safe_read_qword(inst + 0x18, snd) || !snd) continue;
+        uint32_t pooled = 0;
+        if (!find_pool_channel_for_sound(snd, pooled)) continue;
+        RadioChannel rc;
+        rc.handle = pooled;
+        uintptr_t ptr1 = 0, props = 0;
+        if (safe_read_qword(inst + radio_layout().stream_sample_offset, ptr1) &&
+            ptr1 &&
+            safe_read_qword(ptr1 + radio_layout().sample_props_offset, props) &&
+            props) {
+            if (auto name = read_game_string(props + 0x10)) rc.sound = *name;
+        }
+        out.push_back(std::move(rc));
+    }
+    return out;
+}
+
+std::vector<uint32_t>
+InProcessInjector::radio_bus_channels(uint32_t target_handle,
+                                      std::vector<uintptr_t>* branch_groups,
+                                      std::vector<uintptr_t>* target_chain) const {
+    if (branch_groups) branch_groups->clear();
+    if (target_chain) target_chain->clear();
+    // FH4 (verified live 2026-12-08): track channel group chain is
+    //   track grp -> event Master Bus -> Input Bus -> Group Bus x3 ->
+    //   radio Group Bus -> mixer group -> Master Bus -> FMOD master.
+    // Counting from the root (FMOD master = 0) the radio-only bus is at 3;
+    // game SFX branch off at level 2.
+    constexpr size_t kRadioBusDepth = 3;
+    constexpr uintptr_t kChannelGroupOffset = 0x20;  // ChannelI / ChannelGroupI
+    constexpr size_t kMaxChain = 24;
+    std::vector<uint32_t> out;
+    const RadioProfile& rl = radio_layout();
+    if (!rl.channel_from_pool || !target_handle) { radio_bus_diag_.store(1); return out; }
+    std::lock_guard lock(mtx_);
+    if (!discovery_done_.load()) { radio_bus_diag_.store(2); return out; }
+    uintptr_t sys = 0, pool = 0;
+    uint32_t count = 0;
+    // SystemI via any radio stream Sound's backref (as in
+    // find_pool_channel_for_sound).
+    for (uintptr_t inst : addrs_.radio_stream_instances) {
+        uintptr_t snd = 0;
+        if (safe_read_qword(inst + 0x18, snd) && snd &&
+            safe_read_qword(snd + rl.sound_system_backref_offset, sys) && sys) {
+            break;
+        }
+        sys = 0;
+    }
+    if (!sys) { radio_bus_diag_.store(3); return out; }
+    if (!safe_read_qword(sys + rl.sys_channel_pool_offset, pool) || !pool) { radio_bus_diag_.store(4); return out; }
+    if (!safe_read_u32(sys + rl.sys_channel_count_offset, count) || count == 0 ||
+        count > 4096) { radio_bus_diag_.store(5); return out; }
+
+    const uint32_t tidx = (target_handle >> 17) & 0xFFFu;
+    if (tidx >= count) { radio_bus_diag_.store(6); return out; }
+    const uintptr_t tch = pool + static_cast<uintptr_t>(tidx) * rl.channel_stride;
+    uint32_t th = 0;
+    if (!safe_read_u32(tch + rl.channel_handle_offset, th) || th != target_handle) {
+        radio_bus_diag_.store(9);
+        return out;
+    }
+    uintptr_t group = 0, group_vt = 0;
+    if (!safe_read_qword(tch + kChannelGroupOffset, group) || !group ||
+        !safe_read_qword(group, group_vt) || !group_vt) { radio_bus_diag_.store(7); return out; }
+    auto walk = [&](uintptr_t g, std::vector<uintptr_t>& chain) {
+        chain.clear();
+        while (g && chain.size() < kMaxChain) {
+            uintptr_t vt = 0;
+            if (!safe_read_qword(g, vt) || vt != group_vt) break;
+            chain.push_back(g);
+            uintptr_t parent = 0;
+            if (!safe_read_qword(g + kChannelGroupOffset, parent)) break;
+            g = parent;
+        }
+    };
+    std::vector<uintptr_t> chain;
+    walk(group, chain);
+    if (chain.size() < kRadioBusDepth + 3) { radio_bus_diag_.store(8); return out; }
+    const uintptr_t radio_bus = chain[chain.size() - 1 - kRadioBusDepth];
+    const std::vector<uintptr_t> tchain = chain;
+    if (target_chain) *target_chain = tchain;
+
+    for (uint32_t i = 0; i < count; ++i) {
+        if (i == tidx) continue;
+        const uintptr_t ch = pool + static_cast<uintptr_t>(i) * rl.channel_stride;
+        uint32_t h = 0;
+        if (!safe_read_u32(ch + rl.channel_handle_offset, h)) continue;
+        if (!(h & 1u) || ((h >> 17) & 0xFFFu) != i) continue;
+        uintptr_t g = 0;
+        if (!safe_read_qword(ch + kChannelGroupOffset, g) || !g) continue;
+        walk(g, chain);
+        if (std::find(chain.begin(), chain.end(), radio_bus) != chain.end()) {
+            out.push_back(h);
+            if (branch_groups) {
+                // Deepest group of this chain that is not in the target's
+                // chain, i.e. the child of the last common ancestor.
+                uintptr_t branch = 0;
+                for (size_t k = 0; k < chain.size(); ++k) {
+                    if (std::find(tchain.begin(), tchain.end(), chain[k]) !=
+                        tchain.end()) {
+                        break;
+                    }
+                    branch = chain[k];
+                }
+                branch_groups->push_back(branch);
+            }
+        }
+    }
+    radio_bus_diag_.store(100 + static_cast<int>(out.size()));
+    return out;
+}
+
+uintptr_t InProcessInjector::radio_bus_group(uint32_t track_handle) const {
+    constexpr size_t kRadioBusDepth = 3;  // see radio_bus_channels
+    std::vector<uintptr_t> tchain;
+    radio_bus_channels(track_handle, nullptr, &tchain);
+    if (tchain.size() < kRadioBusDepth + 3) return 0;
+    return tchain[tchain.size() - 1 - kRadioBusDepth];
+}
+
 bool InProcessInjector::spotify_radio_stream_handle(uintptr_t& wrapper,
                                                     uint32_t& handle,
                                                     bool& has_sound,
@@ -6365,6 +6493,12 @@ bool InProcessInjector::spotify_radio_stream_handle(uintptr_t& wrapper,
     has_sound = false;
     if (!discovery_done_.load()) return false;
 
+    // FH4 plays station stingers / DJ links on a second stream in parallel
+    // with the track. Prefer the track's stream; a stinger only anchors the
+    // DSP when nothing else is live.
+    uintptr_t fallback_wrapper = 0;
+    uint32_t fallback_handle = 0;
+    bool fallback_has_sound = false;
     for (uintptr_t inst : addrs_.radio_stream_instances) {
         uint32_t h = 0;
         if (!safe_read_u32(inst + 0x30, h)) continue;
@@ -6397,11 +6531,25 @@ bool InProcessInjector::spotify_radio_stream_handle(uintptr_t& wrapper,
             if (!has_sound || !find_pool_channel_for_sound(snd, pooled)) continue;
             h = pooled;
         }
+        if (sound->find("Stinger") != std::string::npos) {
+            if (!fallback_wrapper) {
+                fallback_wrapper = inst;
+                fallback_handle = h;
+                fallback_has_sound = has_sound;
+            }
+            continue;
+        }
         wrapper = inst;
         handle = h;
         return true;
     }
 
+    if (fallback_wrapper) {
+        wrapper = fallback_wrapper;
+        handle = fallback_handle;
+        has_sound = fallback_has_sound;
+        return true;
+    }
     return false;
 }
 

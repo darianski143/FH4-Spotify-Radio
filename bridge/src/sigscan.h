@@ -43,6 +43,10 @@ struct ResolvedRvas {
     uintptr_t channelControlSetMute    = 0;
     uintptr_t channelControlGetNumDSPs = 0;
     uintptr_t channelControlGetDSP     = 0;
+    // Read-only levers for radio ducking compensation (DJ voice-overs duck
+    // the music bus above the channel our DSP sits on).
+    uintptr_t channelControlGetAudibility = 0;
+    uintptr_t channelControlGetVolume     = 0;
 
     // RadioState singleton (qword_A93EBA0). +0x40 holds RadioPlayer*; the
     // station gate walks this chain to detect R10 selection.

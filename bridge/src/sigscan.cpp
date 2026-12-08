@@ -599,6 +599,14 @@ bool resolve_signatures(uintptr_t module_base, size_t module_size,
                               out.channelControlGetDSP,
                               "channelControlGetDSP", quiet);
     }
+    if (s.setVolume_anchor) {
+        resolve_string_anchor(ctx, "ChannelControl::getAudibility", "",
+                              out.channelControlGetAudibility,
+                              "channelControlGetAudibility", quiet);
+        resolve_string_anchor(ctx, "ChannelControl::getVolume", "",
+                              out.channelControlGetVolume,
+                              "channelControlGetVolume", quiet);
+    }
 
     // The custom-art alias path needs the family handle-table base/stride
     // arrays (family-1 raw texture handle -> family-2 UI descriptor handle).

@@ -109,6 +109,15 @@ int safe_call_set_mute(void* fn, void* channel_control, bool mute) {
     }
 }
 
+int safe_call_get_float(void* fn, void* channel_control, float* value) {
+    using Fn = bridge::ChannelControlGetFloat_fn;
+    __try {
+        return reinterpret_cast<Fn>(fn)(channel_control, value);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return -1;
+    }
+}
+
 int safe_call_get_num_dsps(void* fn, void* channel_control, int* numdsps) {
     using Fn = bridge::ChannelControlGetNumDSPs_fn;
     __try {
@@ -954,6 +963,21 @@ bool FmodInject::resolve_native_r10_channel(void** out_channel_i) {
     // validation step here; passing ChannelI* to addDSP returned FMOD error 30.
     // Parent ChannelGroups bypass some channel-local station/garage processing.
     *out_channel_i = reinterpret_cast<void*>(static_cast<uintptr_t>(handle));
+    // FH4: attach to the station's radio bus group instead of the track
+    // channel. The group outlives every track, so Spotify keeps playing
+    // through track changes, stingers and DJ links (which the DSP overwrites
+    // along with the track). Falls back to the channel if the bus is unknown.
+    if (active_profile().radio.channel_from_pool) {
+        uintptr_t group = injector_.radio_bus_group(handle);
+        if (group) {
+            *out_channel_i = reinterpret_cast<void*>(group);
+            if (reinterpret_cast<uintptr_t>(native_dsp_target_) != group) {
+                log::info("[native-dsp] radio bus group " + hex(group) +
+                          " (from track channel " +
+                          hex(static_cast<uintptr_t>(handle)) + ")");
+            }
+        }
+    }
     return true;
 }
 
@@ -1737,6 +1761,189 @@ FMOD_RESULT FmodInject::native_dsp_read_cb(FMOD_DSP_STATE*,
 // Fast poll of game radio/menu/race state. Drives output_gain_ so Spotify
 // audio follows R10 and native radio menu gating while FH6 owns the actual
 // ChannelControl and all route/filter transitions.
+// The game ducks the music bus (a parent group of the track channel) while
+// the station DJ talks. Our DSP runs after the channel's own fader but still
+// below that bus, so Spotify got ducked with it. getAudibility() is the
+// channel's effective volume including every parent group; dividing out the
+// channel's own volume leaves the gain of the groups above us. A dip below
+// the slowly tracked baseline is a duck, and the DSP gain is boosted by the
+// inverse so the music level stays constant. Gain thread only.
+float FmodInject::update_duck_compensation(bool audible) {
+    constexpr float kMaxComp = 6.0f;          // at most ~ +15.5 dB
+    constexpr float kBaselineTauSec = 90.0f;  // user volume changes settle
+    constexpr float kPollSec = 0.02f;
+    constexpr float kSmoothing = 0.12f;       // ~150 ms at a 20 ms poll
+    void* channel = native_dsp_target_;
+    if (!audible || !channel || !rvas_.channelControlGetAudibility ||
+        !rvas_.channelControlGetVolume) {
+        duck_comp_ = 1.0f;
+        return 1.0f;
+    }
+    uintptr_t base = injector_.module_base();
+    float audibility = -1.0f;
+    float volume = -1.0f;
+    int ra = safe_call_get_float(
+        reinterpret_cast<void*>(base + rvas_.channelControlGetAudibility),
+        channel, &audibility);
+    int rv = safe_call_get_float(
+        reinterpret_cast<void*>(base + rvas_.channelControlGetVolume),
+        channel, &volume);
+    float target = 1.0f;
+    float above = 0.0f;
+    if (ra == FMOD_OK && rv == FMOD_OK && std::isfinite(audibility) &&
+        std::isfinite(volume) && volume > 0.0001f && audibility > 0.0f) {
+        above = audibility / volume;
+        if (duck_baseline_ <= 0.0f) {
+            duck_baseline_ = above;
+        } else if (above > duck_baseline_) {
+            // Rise over ~2 s: a one-off spike must not inflate the baseline
+            // (that held a x1.3 boost for minutes).
+            duck_baseline_ += (above - duck_baseline_) * (kPollSec / 2.0f);
+        } else {
+            duck_baseline_ += (above - duck_baseline_) *
+                              (kPollSec / kBaselineTauSec);
+        }
+        float ratio = duck_baseline_ / above;
+        if (ratio > 1.15f) target = std::min(ratio, kMaxComp);
+    }
+    duck_comp_ += (target - duck_comp_) * kSmoothing;
+    if (!duck_active_logged_ && duck_comp_ > 1.3f) {
+        duck_active_logged_ = true;
+        log::info("[duck] music bus ducked; compensating x" +
+                  std::to_string(duck_comp_) + " above=" +
+                  std::to_string(above) + " baseline=" +
+                  std::to_string(duck_baseline_) + " audibility=" +
+                  std::to_string(audibility) + " volume=" +
+                  std::to_string(volume));
+    } else if (duck_active_logged_ && duck_comp_ < 1.1f) {
+        duck_active_logged_ = false;
+        log::info("[duck] music bus back to normal above=" +
+                  std::to_string(above) + " baseline=" +
+                  std::to_string(duck_baseline_));
+    }
+    return duck_comp_;
+}
+
+void FmodInject::mute_other_radio_channels(bool active) {
+    if (!rvas_.channelControlSetMute) return;
+    auto set_mute = reinterpret_cast<void*>(
+        injector_.module_base() + rvas_.channelControlSetMute);
+    if (!active || !native_dsp_target_) {
+        for (uintptr_t g : dj_muted_groups_) {
+            safe_call_set_mute(set_mute, reinterpret_cast<void*>(g), false);
+        }
+        if (!dj_muted_groups_.empty()) {
+            log::info("[dj-mute] restored muted radio sub-bus groups");
+            dj_muted_groups_.clear();
+        }
+        if (!dj_muted_handles_.empty()) {
+            // Stale handles (channel reused or freed) just return an error.
+            for (uint32_t h : dj_muted_handles_) {
+                safe_call_set_mute(set_mute,
+                    reinterpret_cast<void*>(static_cast<uintptr_t>(h)), false);
+            }
+            dj_muted_handles_.clear();
+            log::info("[dj-mute] restored muted radio channels");
+        }
+        return;
+    }
+    const uint32_t target = static_cast<uint32_t>(
+        reinterpret_cast<uintptr_t>(native_dsp_target_));
+    // The DSP may move onto a channel we muted (e.g. the next track starts on
+    // the voice-over's stream): it carries Spotify now, so unmute it.
+    auto it = std::find(dj_muted_handles_.begin(), dj_muted_handles_.end(), target);
+    if (it != dj_muted_handles_.end()) {
+        dj_muted_handles_.erase(it);
+        safe_call_set_mute(set_mute, native_dsp_target_, false);
+        log::info("[dj-mute] unmuted new DSP target " +
+                  hex(static_cast<uintptr_t>(target)));
+    }
+    // Track streams are never muted: the next track starts on its own stream
+    // a few seconds before the DSP moves onto it, and muting it then made the
+    // music drop out. Only stingers / DJ links (and non-stream one-shots on
+    // the radio bus, below) are silenced.
+    std::vector<uint32_t> track_streams;
+    const auto streams = injector_.live_radio_channels();
+    for (const auto& rc : streams) {
+        if (rc.sound.find("Stinger") == std::string::npos) {
+            track_streams.push_back(rc.handle);
+        }
+    }
+    auto is_track = [&](uint32_t h) {
+        return h == target ||
+               std::find(track_streams.begin(), track_streams.end(), h) !=
+                   track_streams.end();
+    };
+    for (const auto& rc : streams) {
+        if (is_track(rc.handle)) continue;
+        if (std::find(dj_muted_handles_.begin(), dj_muted_handles_.end(),
+                      rc.handle) != dj_muted_handles_.end()) {
+            continue;
+        }
+        int r = safe_call_set_mute(set_mute,
+            reinterpret_cast<void*>(static_cast<uintptr_t>(rc.handle)), true);
+        dj_muted_handles_.push_back(rc.handle);
+        if (dj_muted_handles_.size() > 64) {
+            dj_muted_handles_.erase(dj_muted_handles_.begin());
+        }
+        log::info("[dj-mute] muted radio channel " +
+                  hex(static_cast<uintptr_t>(rc.handle)) + " sound=" +
+                  rc.sound + " r=" + std::to_string(r) + " (target " +
+                  hex(static_cast<uintptr_t>(target)) + ")");
+    }
+    // Station idents ("Timeless FM" over a track), stingers and other
+    // one-shots are FMOD Studio events on the same radio bus, not streams.
+    int bus_muted = 0;
+    std::vector<uintptr_t> branches, tchain;
+    auto bus_channels = injector_.radio_bus_channels(target, &branches, &tchain);
+    // Never leave a group of the track's own chain muted.
+    for (auto it = dj_muted_groups_.begin(); it != dj_muted_groups_.end();) {
+        if (std::find(tchain.begin(), tchain.end(), *it) != tchain.end()) {
+            safe_call_set_mute(set_mute, reinterpret_cast<void*>(*it), false);
+            log::info("[dj-mute] unmuted group on the track path " + hex(*it));
+            it = dj_muted_groups_.erase(it);
+        } else {
+            ++it;
+        }
+    }
+    // Sub-bus groups are NOT muted: the next track can start under the same
+    // group as the stinger, and a muted group virtualizes it (no DSP
+    // callbacks -> Spotify drops out). Channels are muted one by one.
+    for (uint32_t h : bus_channels) {
+        if (is_track(h)) continue;
+        if (std::find(dj_muted_handles_.begin(), dj_muted_handles_.end(), h) !=
+            dj_muted_handles_.end()) {
+            continue;
+        }
+        safe_call_set_mute(set_mute,
+            reinterpret_cast<void*>(static_cast<uintptr_t>(h)), true);
+        dj_muted_handles_.push_back(h);
+        if (dj_muted_handles_.size() > 64) {
+            dj_muted_handles_.erase(dj_muted_handles_.begin());
+        }
+        ++bus_muted;
+    }
+    {
+        static int diag_tick = 0;
+        if (++diag_tick >= 250) {
+            diag_tick = 0;
+            log::info("[dj-mute] radio bus scan state=" +
+                      std::to_string(injector_.radio_bus_diag()) + " target=" +
+                      hex(static_cast<uintptr_t>(target)) + " muted_total=" +
+                      std::to_string(dj_muted_handles_.size()));
+        }
+    }
+    if (bus_muted) {
+        auto now = std::chrono::steady_clock::now();
+        if (now - dj_bus_log_at_ > std::chrono::seconds(2)) {
+            dj_bus_log_at_ = now;
+            log::info("[dj-mute] muted " + std::to_string(bus_muted) +
+                      " radio bus channel(s) (target " +
+                      hex(static_cast<uintptr_t>(target)) + ")");
+        }
+    }
+}
+
 void FmodInject::native_dsp_gain_thread_fn() {
     log::info("[native-dsp] Native PCM control loop started");
 
@@ -2617,6 +2824,10 @@ void FmodInject::native_dsp_gain_thread_fn() {
         if (audible && menu_open) {
             target_gain *= menu_duck_factor_.load(std::memory_order_acquire);
         }
+        target_gain *= update_duck_compensation(audible);
+        // Not needed with the DSP on the radio bus group (it overwrites the
+        // DJ and stingers too); called inactive to undo any earlier mutes.
+        mute_other_radio_channels(false);
         output_accepting_.store(audible, std::memory_order_release);
 #if defined(SPOTIFY_RADIO_DIAG)
         auto pending_age_ms = std::chrono::duration_cast<

@@ -25,6 +25,7 @@
 #include <optional>
 #include <string>
 #include <thread>
+#include <vector>
 
 namespace bridge {
 
@@ -59,6 +60,8 @@ using ChannelControlSetMute_fn = FMOD_RESULT (*)(void* channel_control,
                                                  int mute);
 using ChannelControlSetVolume_fn = FMOD_RESULT (*)(void* channel_control,
                                                    float volume);
+using ChannelControlGetFloat_fn = FMOD_RESULT (*)(void* channel_control,
+                                                  float* value);
 using ChannelControlGetNumDSPs_fn = FMOD_RESULT (*)(void* channel_control,
                                                     int* numdsps);
 using ChannelControlGetDSP_fn = FMOD_RESULT (*)(void* channel_control,
@@ -338,6 +341,23 @@ private:
     FMOD_SYSTEM*       system_   = nullptr;
     FMOD_DSP*          native_dsp_probe_ = nullptr;
     void*              native_dsp_target_ = nullptr;
+
+    // Ducking compensation (gain thread only). The game lowers the music bus
+    // while the station DJ talks; our DSP sits below that bus, so Spotify is
+    // ducked too. duck_baseline_ tracks the normal bus gain above our channel,
+    // duck_comp_ is the smoothed boost that undoes a temporary dip.
+    float              duck_baseline_ = 0.0f;
+    float              duck_comp_ = 1.0f;
+    bool               duck_active_logged_ = false;
+    float update_duck_compensation(bool audible);
+
+    // DJ voice-overs play on a second radio stream in parallel with the
+    // track. While the Spotify station is active, every radio channel except
+    // the one carrying our DSP is muted. Gain thread only.
+    std::vector<uint32_t> dj_muted_handles_;
+    std::vector<uintptr_t> dj_muted_groups_;
+    std::chrono::steady_clock::time_point dj_bus_log_at_{};
+    void mute_other_radio_channels(bool active);
     void*              native_dsp_failed_target_ = nullptr;
     bool               native_dsp_probe_enabled_ = false;
 

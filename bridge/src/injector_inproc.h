@@ -114,6 +114,36 @@ public:
     // Streamer Mode stream regardless of which curated track is loaded (only one
     // stream is live at a time; the caller gates on Streamer Mode being the
     // selected station). Lets the DSP attach with vanilla radio files.
+    // Every RadioStreamFmod instance that currently has a live pool channel
+    // (FH4 channel_from_pool layout): its channel handle and loaded sound
+    // name. The station's DJ voice-overs play on a second instance in
+    // parallel with the track, so this is how they are found and muted.
+    struct RadioChannel {
+        uint32_t handle = 0;
+        std::string sound;
+    };
+    std::vector<RadioChannel> live_radio_channels() const;
+
+    // Every other live channel routed through the radio bus that carries
+    // `target_handle` (station idents, stingers, DJ links, tuning noise...).
+    // The radio bus is the target's ancestor ChannelGroup kRadioBusDepth
+    // levels below the FMOD master group. Empty when the layout is unknown.
+    // `branch_groups` (optional) receives, for each returned channel, the
+    // ChannelGroupI* where its parent chain leaves the target's chain (the
+    // persistent sub-bus the idents/stingers play through); `target_chain`
+    // receives the target's own group chain, which must never be muted.
+    std::vector<uint32_t> radio_bus_channels(
+        uint32_t target_handle,
+        std::vector<uintptr_t>* branch_groups = nullptr,
+        std::vector<uintptr_t>* target_chain = nullptr) const;
+    mutable std::atomic<int> radio_bus_diag_{0};
+
+    // The radio bus ChannelGroupI* above `track_handle` (FH4 pool layout), or
+    // 0. A generator DSP on this persistent group replaces every radio sound
+    // (tracks, DJ links, stingers, idents) with no gaps between tracks.
+    uintptr_t radio_bus_group(uint32_t track_handle) const;
+    int radio_bus_diag() const { return radio_bus_diag_.load(); }
+
     bool spotify_radio_stream_handle(uintptr_t& wrapper,
                                      uint32_t& handle,
                                      bool& has_sound,

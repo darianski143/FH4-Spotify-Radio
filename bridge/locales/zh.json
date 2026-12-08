@@ -1,7 +1,7 @@
 {
   "name": "简体中文",
   "strings": {
-    "document.title": "Spotify Radio - FH6 状态",
+    "document.title": "Spotify Radio - FH4 状态",
     "aria.version": "版本 {version}",
     "aria.audioSource": "音频来源",
     "aria.localFiles": "本地文件",
@@ -118,10 +118,10 @@
     "prompt.selectAirPlay": "选择“{device}”",
     "prompt.fromAirPlay": "从 AirPlay 或控制中心",
     "prompt.waitingAirPlay": "正在等待 AirPlay",
-    "prompt.connectSpotify": "连接到设备“FH6 Radio”",
+    "prompt.connectSpotify": "连接到设备“FH4 Radio”",
     "prompt.inSpotifyApp": "在你的 Spotify 应用中",
     "prompt.playingElsewhere": "正在另一台设备上播放",
-    "prompt.selectSpotify": "在 Spotify 中选择 FH6 Radio",
+    "prompt.selectSpotify": "在 Spotify 中选择 FH4 Radio",
     "oauth.or": "或",
     "oauth.login": "使用 Spotify 登录",
     "oauth.opening": "正在打开 Spotify…",

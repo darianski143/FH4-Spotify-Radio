@@ -1,7 +1,7 @@
 {
   "name": "Română",
   "strings": {
-    "document.title": "Spotify Radio - Stare FH6",
+    "document.title": "Spotify Radio - Stare FH4",
     "aria.version": "Versiunea {version}",
     "aria.audioSource": "Sursă audio",
     "aria.localFiles": "Fișiere locale",
@@ -118,10 +118,10 @@
     "prompt.selectAirPlay": "Selectează \"{device}\"",
     "prompt.fromAirPlay": "din AirPlay sau Control Center",
     "prompt.waitingAirPlay": "Se așteaptă AirPlay",
-    "prompt.connectSpotify": "Conectează-te la dispozitivul \"FH6 Radio\"",
+    "prompt.connectSpotify": "Conectează-te la dispozitivul \"FH4 Radio\"",
     "prompt.inSpotifyApp": "în aplicația ta Spotify",
     "prompt.playingElsewhere": "Redare pe alt dispozitiv",
-    "prompt.selectSpotify": "selectează FH6 Radio în Spotify",
+    "prompt.selectSpotify": "selectează FH4 Radio în Spotify",
     "oauth.or": "sau",
     "oauth.login": "Autentifică-te cu Spotify",
     "oauth.opening": "Se deschide Spotify…",

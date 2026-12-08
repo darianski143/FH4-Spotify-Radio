@@ -1,7 +1,7 @@
 {
   "name": "Bahasa Indonesia",
   "strings": {
-    "document.title": "Spotify Radio - Status FH6",
+    "document.title": "Spotify Radio - Status FH4",
     "aria.version": "Versi {version}",
     "aria.audioSource": "Sumber audio",
     "aria.localFiles": "File lokal",
@@ -118,10 +118,10 @@
     "prompt.selectAirPlay": "Pilih \"{device}\"",
     "prompt.fromAirPlay": "dari AirPlay atau Pusat Kontrol",
     "prompt.waitingAirPlay": "Menunggu AirPlay",
-    "prompt.connectSpotify": "Hubungkan ke perangkat \"FH6 Radio\"",
+    "prompt.connectSpotify": "Hubungkan ke perangkat \"FH4 Radio\"",
     "prompt.inSpotifyApp": "di aplikasi Spotify Anda",
     "prompt.playingElsewhere": "Diputar di perangkat lain",
-    "prompt.selectSpotify": "pilih FH6 Radio di Spotify",
+    "prompt.selectSpotify": "pilih FH4 Radio di Spotify",
     "oauth.or": "atau",
     "oauth.login": "Masuk dengan Spotify",
     "oauth.opening": "Membuka Spotify…",

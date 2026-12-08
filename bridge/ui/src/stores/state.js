@@ -15,7 +15,7 @@ const EMPTY = {
   spotify: { connected: false, blob_cached: false, playing: false,
              transferred_away: false },
   airplay: { available: true, running: false, connected: false, playing: false,
-             deviceName: 'FH6 Radio', volumeDb: -15, volumePercent: 50,
+             deviceName: 'FH4 Radio', volumeDb: -15, volumePercent: 50,
              error: '' },
   sources: {
     spotify: { available: true, connected: false, playing: false },

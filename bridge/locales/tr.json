@@ -1,7 +1,7 @@
 {
   "name": "Türkçe",
   "strings": {
-    "document.title": "Spotify Radio - FH6 Durumu",
+    "document.title": "Spotify Radio - FH4 Durumu",
     "aria.version": "Sürüm {version}",
     "aria.audioSource": "Ses kaynağı",
     "aria.localFiles": "Yerel dosyalar",
@@ -118,10 +118,10 @@
     "prompt.selectAirPlay": "\"{device}\" seç",
     "prompt.fromAirPlay": "AirPlay veya Denetim Merkezi'nden",
     "prompt.waitingAirPlay": "AirPlay bekleniyor",
-    "prompt.connectSpotify": "\"FH6 Radio\" aygıtına bağlan",
+    "prompt.connectSpotify": "\"FH4 Radio\" aygıtına bağlan",
     "prompt.inSpotifyApp": "Spotify uygulamanda",
     "prompt.playingElsewhere": "Başka bir aygıtta oynatılıyor",
-    "prompt.selectSpotify": "Spotify'da FH6 Radio'yu seç",
+    "prompt.selectSpotify": "Spotify'da FH4 Radio'yu seç",
     "oauth.or": "veya",
     "oauth.login": "Spotify ile giriş yap",
     "oauth.opening": "Spotify açılıyor…",

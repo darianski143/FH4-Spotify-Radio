@@ -1,7 +1,7 @@
 {
   "name": "Svenska",
   "strings": {
-    "document.title": "Spotify Radio - FH6-status",
+    "document.title": "Spotify Radio - FH4-status",
     "aria.version": "Version {version}",
     "aria.audioSource": "Ljudkälla",
     "aria.localFiles": "Lokala filer",
@@ -118,10 +118,10 @@
     "prompt.selectAirPlay": "Välj \"{device}\"",
     "prompt.fromAirPlay": "från AirPlay eller Kontrollcenter",
     "prompt.waitingAirPlay": "Väntar på AirPlay",
-    "prompt.connectSpotify": "Anslut till enheten \"FH6 Radio\"",
+    "prompt.connectSpotify": "Anslut till enheten \"FH4 Radio\"",
     "prompt.inSpotifyApp": "i din Spotify-app",
     "prompt.playingElsewhere": "Spelas på en annan enhet",
-    "prompt.selectSpotify": "välj FH6 Radio i Spotify",
+    "prompt.selectSpotify": "välj FH4 Radio i Spotify",
     "oauth.or": "eller",
     "oauth.login": "Logga in med Spotify",
     "oauth.opening": "Öppnar Spotify…",

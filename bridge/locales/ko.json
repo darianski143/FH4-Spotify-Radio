@@ -1,7 +1,7 @@
 {
   "name": "한국어",
   "strings": {
-    "document.title": "Spotify Radio - FH6 상태",
+    "document.title": "Spotify Radio - FH4 상태",
     "aria.version": "버전 {version}",
     "aria.audioSource": "오디오 소스",
     "aria.localFiles": "로컬 파일",
@@ -118,10 +118,10 @@
     "prompt.selectAirPlay": "\"{device}\" 선택",
     "prompt.fromAirPlay": "AirPlay 또는 제어 센터에서",
     "prompt.waitingAirPlay": "AirPlay 대기 중",
-    "prompt.connectSpotify": "\"FH6 Radio\" 기기에 연결",
+    "prompt.connectSpotify": "\"FH4 Radio\" 기기에 연결",
     "prompt.inSpotifyApp": "Spotify 앱에서",
     "prompt.playingElsewhere": "다른 기기에서 재생 중",
-    "prompt.selectSpotify": "Spotify에서 FH6 Radio 선택",
+    "prompt.selectSpotify": "Spotify에서 FH4 Radio 선택",
     "oauth.or": "또는",
     "oauth.login": "Spotify로 로그인",
     "oauth.opening": "Spotify 여는 중…",

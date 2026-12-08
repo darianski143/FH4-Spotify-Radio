@@ -1,7 +1,7 @@
 {
   "name": "English",
   "strings": {
-    "document.title": "Spotify Radio - FH6 Status",
+    "document.title": "Spotify Radio - FH4 Status",
     "aria.version": "Version {version}",
     "aria.audioSource": "Audio source",
     "aria.localFiles": "Local files",
@@ -120,10 +120,10 @@
     "prompt.selectAirPlay": "Select \"{device}\"",
     "prompt.fromAirPlay": "from AirPlay or Control Center",
     "prompt.waitingAirPlay": "Waiting for AirPlay",
-    "prompt.connectSpotify": "Connect to device \"FH6 Radio\"",
+    "prompt.connectSpotify": "Connect to device \"FH4 Radio\"",
     "prompt.inSpotifyApp": "in your Spotify app",
     "prompt.playingElsewhere": "Playing on another device",
-    "prompt.selectSpotify": "select FH6 Radio in Spotify",
+    "prompt.selectSpotify": "select FH4 Radio in Spotify",
     "oauth.or": "or",
     "oauth.login": "Log in with Spotify",
     "oauth.opening": "Opening Spotify…",

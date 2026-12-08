@@ -19,7 +19,7 @@
     running: false,
     connected: false,
     playing: false,
-    deviceName: 'FH6 Radio',
+    deviceName: 'FH4 Radio',
     volumeDb: -15,
     volumePercent: 50,
     error: '',
@@ -194,7 +194,7 @@
   const expectedCreditText = 'Made by Big John';
   const expectedCreditHref = 'https://ko-fi.com/big_john';
   const defaultTexts = {
-    'document.title': 'Spotify Radio - FH6 Status',
+    'document.title': 'Spotify Radio - FH4 Status',
     'aria.version': 'Version {version}',
     'aria.audioSource': 'Audio source',
     'aria.localFiles': 'Local files',
@@ -315,10 +315,10 @@
     'prompt.selectAirPlay': 'Select "{device}"',
     'prompt.fromAirPlay': 'from AirPlay or Control Center',
     'prompt.waitingAirPlay': 'Waiting for AirPlay',
-    'prompt.connectSpotify': 'Connect to device "FH6 Radio"',
+    'prompt.connectSpotify': 'Connect to device "FH4 Radio"',
     'prompt.inSpotifyApp': 'in your Spotify app',
     'prompt.playingElsewhere': 'Playing on another device',
-    'prompt.selectSpotify': 'select FH6 Radio in Spotify',
+    'prompt.selectSpotify': 'select FH4 Radio in Spotify',
     'oauth.or': 'or',
     'oauth.login': 'Log in with Spotify',
     'oauth.opening': 'Opening Spotify…',
@@ -2616,37 +2616,32 @@
 <svelte:window onpointerdown={closeSourceMenuOnOutsideClick} />
 
 <div class="app" style={`--error-offset: ${errorOffset}px`}>
-  <div class="backdrop-car" aria-hidden="true"></div>
-  {#if releaseVersion}
-    <div class="version-label" aria-label={t('aria.version', { version: releaseVersion })}>
-      v{releaseVersion}{releaseDiag ? '-diag' : ''}
-    </div>
-  {/if}
-  <button class="source-label" class:visible={showSourceLabel}
-          class:opening={sourceMenuOpen}
-          type="button" disabled={!showSourceLabel}
-          aria-label={t('aria.audioSource')}
-          onclick={toggleSourceMenu}>
-    {#if activeSource === 'vanilla'}
-      <span class="material-icon source-local-icon" aria-hidden="true">graphic_eq</span>
-    {:else if activeSource === 'local'}
-      <span class="material-icon source-local-icon" aria-hidden="true">folder</span>
-    {:else if activeSource === 'radio'}
-      <span class="material-icon source-local-icon" aria-hidden="true">radio</span>
-    {:else if activeSource === 'airplay'}
-      <svg class="source-airplay-icon" viewBox="0 0 24 24" aria-hidden="true">
-        <rect x="4" y="5" width="16" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/>
-        <path d="M8.5 20h7L12 15.8 8.5 20z" fill="currentColor"/>
-      </svg>
-    {:else}
-      <svg class="source-spotify-icon" viewBox="0 0 496 512" aria-hidden="true">
-        <path fill="currentColor" d="M248 8C111.1 8 0 119.1 0 256s111.1 248 248 248 248-111.1 248-248S384.9 8 248 8zm114.6 365.9c-4.2 6.8-13 8.9-19.8 4.7-54.3-33.2-122.7-40.7-203.2-22.3-7.8 1.8-15.5-3.1-17.3-10.8-1.8-7.8 3.1-15.5 10.8-17.3 88.1-20.1 163.8-11.3 224.8 26 6.8 4.2 8.9 13.1 4.7 19.7zm30.6-68.1c-5.3 8.5-16.5 11.1-25 5.8-62.2-38.2-157-49.3-230.6-27-9.6 2.9-19.7-2.5-22.6-12.1-2.9-9.6 2.5-19.7 12.1-22.6 84.1-25.5 188.6-13.1 260.3 30.9 8.5 5.3 11.1 16.5 5.8 25zm2.6-70.9c-74.6-44.3-197.6-48.4-268.8-26.8-11.5 3.5-23.7-3-27.2-14.5-3.5-11.5 3-23.7 14.5-27.2 81.8-24.8 218-19.9 303.8 31 10.4 6.2 13.8 19.6 7.6 30-6.1 10.3-19.6 13.7-29.9 7.5z"/>
-      </svg>
+  <div class="backdrop-fh" aria-hidden="true">
+    <span class="stripe s1"></span><span class="stripe s2"></span><span class="stripe s3"></span>
+  </div>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-badge">FH4</span>
+      <span class="brand-name">Spotify Radio</span>
+    {#if releaseVersion}
+      <div class="version-label" aria-label={t('aria.version', { version: releaseVersion })}>
+        v{releaseVersion}{releaseDiag ? '-diag' : ''}
+      </div>
     {/if}
-    <span class="material-icon source-arrow" aria-hidden="true">{sourceMenuOpen ? 'chevron_left' : 'chevron_right'}</span>
-  </button>
-  {#if sourceMenuOpen && showSourceLabel}
-    <aside class="source-menu" transition:fly={{ x: -18, duration: 140 }} aria-label={t('aria.audioSource')}>
+    </div>
+    {#if status.text}
+      <div class="status-line {status.tone}">
+        <span class="status-text">{status.text}</span>
+      </div>
+    {/if}
+    <button class="options-label" class:visible={showOptionsLabel} class:opening={optionsOpen}
+            type="button" disabled={!showOptionsLabel || optionsOpen} aria-label={t('aria.options')}
+            onclick={() => optionsOpen = true}>
+      <span class="material-icon" aria-hidden="true">settings</span>
+    </button>
+  </header>
+  {#if showSourceLabel}
+    <nav class="source-tabs" aria-label={t('aria.audioSource')}>
       <button type="button" class="source-vanilla" class:active={activeSource === 'vanilla'}
               disabled={sourceSwitching}
               onclick={() => switchSource('vanilla')}>
@@ -2703,681 +2698,678 @@
           <small>{local.trackCount > 0 ? tracksLabel(local.trackCount) : t('source.chooseFolder')}</small>
         </span>
       </button>
-    </aside>
+    </nav>
   {/if}
-  {#if status.text}
-    <div class="status-line {status.tone}">
-      <span class="status-text">{status.text}</span>
-    </div>
-  {/if}
-  {#if localPanelOpen && activeSource === 'local'}
-    <aside class="local-panel" transition:fly={{ x: -28, duration: 160 }} aria-label={t('aria.localFiles')}>
-      <div class="options-group local-panel-head">
-        <div class="folder-picker">
-          <div class="folder-path">
-            <strong>{localPathInput || t('local.noFolderSelected')}</strong>
+  <div class="layout" class:with-panel={(localPanelOpen && activeSource === 'local') || (radioPanelOpen && activeSource === 'radio')}>
+    <main class="content">
+      <div class="stack">
+        {#if activeSource === 'vanilla'}
+          <div class="hero">
+            <img class="brand-logo game-logo" src="/fh4-logo.webp" alt={gameTitle} width="640" height="487" />
           </div>
-          <button class="folder-scan" type="button" aria-label={t('aria.scanFolder')}
-                  title={t('aria.scanFolder')}
-                  disabled={savingLocal || !localPathInput.trim()}
-                  onclick={() => saveLocalLibrary()}>
-            <span class="material-icon" aria-hidden="true">refresh</span>
-          </button>
-          <button type="button" aria-label={t('aria.chooseFolder')}
-                  disabled={savingLocal} onclick={browseLocalFolder}>
-            <span class="material-icon" aria-hidden="true">folder_open</span>
-          </button>
-        </div>
-        <div class="local-panel-toggles">
-          <button type="button" class:active={localRecursiveInput}
-                  disabled={savingLocal || !localPathInput.trim()}
-                  onclick={() => {
-                    localRecursiveInput = !localRecursiveInput;
-                    saveLocalLibrary({ recursive: localRecursiveInput });
-                  }}>
-            <span class="material-icon" aria-hidden="true">account_tree</span>
-            <span>{t('local.subfolders')}</span>
-          </button>
-          <button type="button" class:active={localShuffleInput}
-                  disabled={savingLocal || !localPathInput.trim()}
-                  onclick={() => {
-                    localShuffleInput = !localShuffleInput;
-                    saveLocalLibrary({ shuffle: localShuffleInput });
-                  }}>
-            <span class="material-icon" aria-hidden="true">shuffle</span>
-            <span>{t('local.shuffle')}</span>
-          </button>
-        </div>
-        {#if localPanelVisibleError}
-          <div class="local-error">{localPanelVisibleError}</div>
+        {:else if activeSource !== 'local'}
+          <div class="hero">
+            <img class="brand-logo game-logo" src="/fh4-logo.webp" alt={gameTitle} width="640" height="487" />
+            <span class="link-icon material-icon">link</span>
+            {#if activeSource === 'airplay'}
+              <svg class="brand-logo airplay-logo" viewBox="0 0 72 72" aria-label="AirPlay">
+                <rect x="10" y="12" width="52" height="34" rx="6" fill="none" stroke="currentColor" stroke-width="5"/>
+                <path d="M22 62h28L36 45 22 62z" fill="currentColor"/>
+              </svg>
+            {:else if activeSource === 'radio'}
+              <span class="brand-logo radio-logo material-icon" aria-label={t('source.radio')}>radio</span>
+            {:else}
+              <svg class="brand-logo spotify-logo" viewBox="0 0 496 512" xmlns="http://www.w3.org/2000/svg" aria-label="Spotify">
+                <path fill="#1DB954" d="M248 8C111.1 8 0 119.1 0 256s111.1 248 248 248 248-111.1 248-248S384.9 8 248 8z"/>
+                <path fill="#191414" d="M406.6 231.1c-5.2 0-8.4-1.3-12.9-3.9-71.2-42.5-198.5-52.7-280.9-29.7-3.6 1-8.1 2.6-12.9 2.6-13.2 0-23.3-10.3-23.3-23.6 0-13.6 8.4-21.3 17.4-23.9 35.2-10.3 74.6-15.2 117.5-15.2 73 0 149.5 15.2 205.4 47.8 7.8 4.5 12.9 10.7 12.9 22.6 0 13.6-11 23.3-23.2 23.3zm-31 76.2c-5.2 0-8.7-2.3-12.3-4.2-62.5-37-155.7-51.9-238.6-29.4-4.8 1.3-7.4 2.6-11.9 2.6-10.7 0-19.4-8.7-19.4-19.4s5.2-17.8 15.5-20.7c27.8-7.8 56.2-13.6 97.8-13.6 64.9 0 127.6 16.1 177 45.5 8.1 4.8 11.3 11 11.3 19.7-.1 10.8-8.5 19.5-19.4 19.5zm-26.9 65.6c-4.2 0-6.8-1.3-10.7-3.6-62.4-37.6-135-39.2-206.7-24.5-3.9 1-9.4 2.6-11.9 2.6-9.7 0-15.8-7.7-15.8-15.8 0-10.3 6.1-15.2 13.6-16.8 81.9-18.1 165.6-16.5 237 26.2 6.1 3.9 9.7 7.4 9.7 16.5s-7.1 15.4-15.2 15.4z"/>
+              </svg>
+            {/if}
+          </div>
+        {/if}
+  
+        <!-- Active source widget: keep one compact center surface. -->
+        {#if !online}
+          <!-- intentionally empty -->
+        {:else if activeSource === 'vanilla'}
+          <!-- Vanilla Streamer Mode: no playback info, just the Forza logo above. -->
+        {:else if activeSource === 'airplay'}
+          {#if airplayIcon === 'connect'}
+            <div class="np np-prompt">
+              <div class="np-icon">
+                <span class="material-icon icon-away" aria-label={t('aria.connectAirPlay')}>airplay</span>
+              </div>
+              <div class="np-text">
+                <div class="np-title prompt-title">{t('prompt.selectAirPlay', { device: airplay.deviceName || 'FH4 Radio' })}</div>
+                <div class="np-artist">{t('prompt.fromAirPlay')}</div>
+              </div>
+            </div>
+          {:else}
+            <div class="np airplay-widget">
+              <div class="np-icon">
+                {#if airplayIcon === 'eq'}
+                  <div class="eq" aria-label={t('aria.airplayPlaying')}>
+                    <span class="bar b1"></span>
+                    <span class="bar b2"></span>
+                    <span class="bar b3"></span>
+                  </div>
+                {:else}
+                  <span class="material-icon icon-pause" aria-label={t('aria.airplayPaused')}>pause_circle</span>
+                {/if}
+              </div>
+              <div class="np-text">
+                <div class="np-title">{track.title || t('source.airplay')}</div>
+                <div class="np-artist">{track.artist || (airplay.connected ? t('source.connected') : t('prompt.waitingAirPlay'))}</div>
+              </div>
+            </div>
+          {/if}
+        {:else if activeSource === 'local'}
+          <div class="local-widget">
+            <div class="local-player">
+              <div class="np">
+                <div class="np-icon">
+                  {#if localReady && local.playing}
+                    <div class="eq" aria-label={t('aria.localFilesPlaying')}>
+                      <span class="bar b1"></span>
+                      <span class="bar b2"></span>
+                      <span class="bar b3"></span>
+                    </div>
+                  {:else if localReady}
+                    <span class="material-icon icon-pause" aria-label={t('aria.localFilesPaused')}>pause_circle</span>
+                  {:else}
+                    <span class="material-icon icon-away icon-folder" aria-label={t('aria.chooseLocalMusicFolder')}>folder_open</span>
+                  {/if}
+                </div>
+                <div class="np-text">
+                  <div class="np-title">{track.title || t('source.local')}</div>
+                  <div class="np-artist">
+                    {track.artist || (localReady ? tracksLabel(local.trackCount) : t('local.chooseMusicFolder'))}
+                  </div>
+                </div>
+              </div>
+  
+              <div class="local-progress" class:disabled={!localReady || localDurationMs <= 0}>
+                <span>{formatTime(localReady ? localPositionMs : 0)}</span>
+                <button type="button" class="progress-track" aria-label={t('aria.seek')}
+                        disabled={!localReady || localDurationMs <= 0}
+                        onclick={(event) => {
+                          if (!localReady || localDurationMs <= 0) return;
+                          const rect = event.currentTarget.getBoundingClientRect();
+                          const pct = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
+                          localAction('seek', { positionMs: Math.round(localDurationMs * pct) });
+                        }}>
+                  <span style={`width: ${localReady ? localProgress : 0}%`}></span>
+                </button>
+                <span>{formatTime(localReady ? localDurationMs : 0)}</span>
+              </div>
+  
+              <div class="transport">
+                <button type="button" aria-label={t('aria.previous')} disabled={!localReady || savingLocal}
+                        onclick={() => localAction('previous')}>
+                  <span class="material-icon" aria-hidden="true">skip_previous</span>
+                </button>
+                <button type="button" class="play-button" aria-label={local.playing ? t('aria.pause') : t('aria.play')}
+                        disabled={!localReady || savingLocal}
+                        onclick={() => localAction(local.playing ? 'pause' : 'play')}>
+                  <span class="material-icon" aria-hidden="true">{local.playing ? 'pause' : 'play_arrow'}</span>
+                </button>
+                <button type="button" aria-label={t('aria.next')} disabled={!localReady || savingLocal}
+                        onclick={() => localAction('next')}>
+                  <span class="material-icon" aria-hidden="true">skip_next</span>
+                </button>
+              </div>
+  
+              <div class="local-secondary">
+                <button type="button" class:active={localPanelOpen}
+                        aria-label={t('aria.localFilesFolder')}
+                        onclick={toggleLocalPanel}>
+                  <span class="material-icon" aria-hidden="true">folder_open</span>
+                </button>
+                <button type="button" class:active={localRecursiveInput}
+                        aria-label={t('aria.includeSubfolders')}
+                        disabled={savingLocal || !localPathInput.trim()}
+                        onclick={() => {
+                          localRecursiveInput = !localRecursiveInput;
+                          saveLocalLibrary({ recursive: localRecursiveInput });
+                        }}>
+                  <span class="material-icon" aria-hidden="true">account_tree</span>
+                </button>
+                <button type="button" class:active={localShuffleInput}
+                        aria-label={t('aria.shuffleLocalFiles')}
+                        disabled={savingLocal || !localPathInput.trim()}
+                        onclick={() => {
+                          localShuffleInput = !localShuffleInput;
+                          saveLocalLibrary({ shuffle: localShuffleInput });
+                        }}>
+                  <span class="material-icon" aria-hidden="true">shuffle</span>
+                </button>
+                <div class="volume-control local-volume-control" class:open={localVolumeOpen}>
+                  {#if localVolumeOpen}
+                    <div class="volume-popover">
+                      <input class="volume-slider-vertical"
+                             type="range" min="0" max={localVolumeMax} step="1"
+                             value={localVolume}
+                             disabled={savingOptions}
+                             aria-label={t('aria.localFilesVolume')}
+                             oninput={(event) => previewLocalVolume(event.currentTarget.value)}
+                             onchange={commitLocalVolume} />
+                      <span>{localVolume}%</span>
+                    </div>
+                  {/if}
+                  <button type="button"
+                          class="volume-button"
+                          aria-label={t('aria.localFilesVolume')}
+                          aria-expanded={localVolumeOpen}
+                          disabled={savingOptions}
+                          onclick={() => localVolumeOpen = !localVolumeOpen}>
+                    <span class="material-icon" aria-hidden="true">{localVolumeIcon}</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        {:else if activeSource === 'radio'}
+          <div class="local-widget radio-widget">
+            <div class="local-player">
+              <div class="np">
+                <div class="np-icon">
+                  {#if radio.playing}
+                    <div class="eq" aria-label={t('radio.live')}>
+                      <span class="bar b1"></span>
+                      <span class="bar b2"></span>
+                      <span class="bar b3"></span>
+                    </div>
+                  {:else}
+                    <span class="material-icon icon-away" aria-label={t('aria.onlineRadio')}>radio</span>
+                  {/if}
+                </div>
+                <div class="np-text">
+                  <div class="np-title">{radio.stationName || t('source.radio')}</div>
+                </div>
+              </div>
+              {#if radioPanelVisibleError}
+                <div class="local-error">{radioPanelVisibleError}</div>
+              {/if}
+              <div class="local-secondary">
+                <button type="button" class:active={radioPanelOpen}
+                        aria-label={t('aria.onlineRadio')}
+                        onclick={toggleRadioPanel}>
+                  <span class="material-icon" aria-hidden="true">travel_explore</span>
+                </button>
+                <div class="volume-control radio-volume-control" class:open={radioVolumeOpen}>
+                  {#if radioVolumeOpen}
+                    <div class="volume-popover">
+                      <input class="volume-slider-vertical"
+                             type="range" min="0" max={localVolumeMax} step="1"
+                             value={localVolume}
+                             disabled={savingOptions}
+                             aria-label={t('options.trackVolume')}
+                             oninput={(event) => previewLocalVolume(event.currentTarget.value)}
+                             onchange={commitLocalVolume} />
+                      <span>{localVolume}%</span>
+                    </div>
+                  {/if}
+                  <button type="button"
+                          class="volume-button"
+                          aria-label={t('options.trackVolume')}
+                          aria-expanded={radioVolumeOpen}
+                          disabled={savingOptions}
+                          onclick={() => radioVolumeOpen = !radioVolumeOpen}>
+                    <span class="material-icon" aria-hidden="true">{localVolumeIcon}</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        {:else}
+          <div class="devapp">
+            <button type="button" class="devapp-toggle"
+                    aria-expanded={devappOpen}
+                    onclick={() => { devappOpen = !devappOpen; if (devappOpen) loadDevApp(); }}>
+              <span class="material-icon" aria-hidden="true">developer_mode</span>
+              <span>{t('devapp.title')}</span>
+              <span class="devapp-state">{devappInfo.custom
+                ? t('devapp.using', { id: devappInfo.clientId.slice(0, 6) + '…' })
+                : t('devapp.default')}</span>
+              <span class="material-icon" aria-hidden="true">{devappOpen ? 'expand_less' : 'expand_more'}</span>
+            </button>
+            {#if devappOpen}
+              <div class="devapp-body">
+                <p class="devapp-help">{t('devapp.help')}</p>
+                <label class="devapp-label" for="devapp-redirect">{t('devapp.redirect')}</label>
+                <div class="devapp-row">
+                  <input id="devapp-redirect" class="devapp-input" readonly value={devappInfo.redirectUri} />
+                  <button type="button" class="devapp-btn" onclick={copyRedirectUri}>{t('devapp.copy')}</button>
+                </div>
+                <label class="devapp-label" for="devapp-client">{t('devapp.clientId')}</label>
+                <div class="devapp-row">
+                  <input id="devapp-client" class="devapp-input" spellcheck="false" autocomplete="off"
+                         maxlength="32" placeholder="0123456789abcdef0123456789abcdef"
+                         bind:value={devappInput} />
+                  <button type="button" class="devapp-btn" disabled={devappBusy}
+                          onclick={() => saveDevApp(false)}>{t('devapp.save')}</button>
+                </div>
+                <div class="devapp-row devapp-actions">
+                  <button type="button" class="oauth-btn" disabled={oauthBusy || !devappInfo.custom}
+                          onclick={startSpotifyOAuth}>
+                    <span class="material-icon" aria-hidden="true">login</span>
+                    <span>{oauthBusy ? t('oauth.opening') : t('devapp.login')}</span>
+                  </button>
+                  {#if devappInfo.custom}
+                    <button type="button" class="devapp-btn devapp-link" disabled={devappBusy}
+                            onclick={() => saveDevApp(true)}>{t('devapp.reset')}</button>
+                  {/if}
+                </div>
+                {#if devappMsg}<div class={devappErr ? 'oauth-error' : 'devapp-ok'}>{devappMsg}</div>{/if}
+                {#if oauthError}<div class="oauth-error">{oauthError}</div>{/if}
+              </div>
+            {/if}
+          </div>
+          {#if spotifyIcon === 'connect'}
+            <div class="np np-prompt">
+              <div class="np-icon">
+                <span class="material-icon icon-away" aria-label={t('aria.connectSpotify')}>devices_other</span>
+              </div>
+              <div class="np-text">
+                <div class="np-title prompt-title">{t('prompt.connectSpotify')}</div>
+                <div class="np-artist">{t('prompt.inSpotifyApp')}</div>
+              </div>
+            </div>
+            {#if !spotifyAuthed}
+              <div class="spotify-oauth">
+                <div class="oauth-or">{t('oauth.or')}</div>
+                <button type="button" class="oauth-btn"
+                        aria-label={t('aria.loginSpotify')}
+                        onclick={startSpotifyOAuth} disabled={oauthBusy}>
+                  <span class="material-icon" aria-hidden="true">login</span>
+                  <span>{oauthBusy ? t('oauth.opening') : t('oauth.login')}</span>
+                </button>
+                {#if oauthError}<div class="oauth-error">{oauthError}</div>{/if}
+              </div>
+            {/if}
+          {:else}
+            <div class="np">
+              <div class="np-icon">
+                {#if spotifyIcon === 'eq'}
+                  <div class="eq" aria-label={t('aria.spotifyPlaying')}>
+                    <span class="bar b1"></span>
+                    <span class="bar b2"></span>
+                    <span class="bar b3"></span>
+                  </div>
+                {:else if spotifyIcon === 'pause'}
+                  <span class="material-icon icon-pause" aria-label={t('aria.spotifyPaused')}>pause_circle</span>
+                {:else}
+                  <span class="material-icon icon-away" aria-label={t('aria.playingElsewhere')}>devices_other</span>
+                {/if}
+              </div>
+              {#if track.title}
+                <div class="np-text">
+                  <div class="np-title">{track.title}</div>
+                  {#if track.artist}<div class="np-artist">{track.artist}</div>{/if}
+                </div>
+              {:else if spotifyIcon === 'away'}
+                <div class="np-text">
+                  <div class="np-title prompt-title">{t('prompt.playingElsewhere')}</div>
+                  <div class="np-artist">{t('prompt.selectSpotify')}</div>
+                </div>
+              {/if}
+            </div>
+          {/if}
         {/if}
       </div>
-
-      <div class="local-panel-scroll-frame">
-        <div class="local-panel-scroll">
-          {#if localPanelTab === 'browser'}
-            <div class="local-panel-list" aria-label={t('aria.localFileBrowser')}>
-              {#if localPanelLoading}
-                <div class="local-empty">{t('local.loadingFiles')}</div>
-              {:else if localFolderGroups.length === 0}
-                <div class="local-empty">{t('local.noCompatibleFiles', { formats: localSupportedFormats })}</div>
-              {:else}
-                {#each localFolderGroups as group}
+      {#if showDrivingIndicator}
+        <div class="speed-indicator" class:has-dynamic={showDynamicBar}
+             aria-label={t('aria.drivingSpeed')}>
+          <div class="speed-readout">{drivingSpeedLabel}</div>
+          <div class="speed-bar" aria-hidden="true">
+            <span style={`width: ${drivingVolumeFill}%`}></span>
+          </div>
+          {#if showDynamicBar}
+            <div class={`speed-state-bar ${dynStateClass}`} aria-hidden="true">
+              <div class="speed-state-track">
+                <span class="speed-state-fill" style={`width: ${dynSpeedPos}%`}></span>
+                <span class="speed-state-buffer"
+                      style={`left: ${dynBufferLeftPos}%; width: ${dynBufferWidth}%`}></span>
+              </div>
+              <span class="speed-state-peak" style={`left: ${dynPeakPos}%`}></span>
+              <span class="speed-state-threshold" style={`left: ${dynThresholdPos}%`}></span>
+            </div>
+          {/if}
+        </div>
+      {/if}
+    </main>
+    {#if localPanelOpen && activeSource === 'local'}
+      <aside class="local-panel" aria-label={t('aria.localFiles')}>
+        <div class="options-group local-panel-head">
+          <div class="folder-picker">
+            <div class="folder-path">
+              <strong>{localPathInput || t('local.noFolderSelected')}</strong>
+            </div>
+            <button class="folder-scan" type="button" aria-label={t('aria.scanFolder')}
+                    title={t('aria.scanFolder')}
+                    disabled={savingLocal || !localPathInput.trim()}
+                    onclick={() => saveLocalLibrary()}>
+              <span class="material-icon" aria-hidden="true">refresh</span>
+            </button>
+            <button type="button" aria-label={t('aria.chooseFolder')}
+                    disabled={savingLocal} onclick={browseLocalFolder}>
+              <span class="material-icon" aria-hidden="true">folder_open</span>
+            </button>
+          </div>
+          <div class="local-panel-toggles">
+            <button type="button" class:active={localRecursiveInput}
+                    disabled={savingLocal || !localPathInput.trim()}
+                    onclick={() => {
+                      localRecursiveInput = !localRecursiveInput;
+                      saveLocalLibrary({ recursive: localRecursiveInput });
+                    }}>
+              <span class="material-icon" aria-hidden="true">account_tree</span>
+              <span>{t('local.subfolders')}</span>
+            </button>
+            <button type="button" class:active={localShuffleInput}
+                    disabled={savingLocal || !localPathInput.trim()}
+                    onclick={() => {
+                      localShuffleInput = !localShuffleInput;
+                      saveLocalLibrary({ shuffle: localShuffleInput });
+                    }}>
+              <span class="material-icon" aria-hidden="true">shuffle</span>
+              <span>{t('local.shuffle')}</span>
+            </button>
+          </div>
+          {#if localPanelVisibleError}
+            <div class="local-error">{localPanelVisibleError}</div>
+          {/if}
+        </div>
+  
+        <div class="local-panel-scroll-frame">
+          <div class="local-panel-scroll">
+            {#if localPanelTab === 'browser'}
+              <div class="local-panel-list" aria-label={t('aria.localFileBrowser')}>
+                {#if localPanelLoading}
+                  <div class="local-empty">{t('local.loadingFiles')}</div>
+                {:else if localFolderGroups.length === 0}
+                  <div class="local-empty">{t('local.noCompatibleFiles', { formats: localSupportedFormats })}</div>
+                {:else}
+                  {#each localFolderGroups as group}
+                    <section class="local-folder-group">
+                      <div class="local-folder-head">
+                        <span>{group.folder}</span>
+                        {#if localRecursive && group.folder !== t('local.musicFolder')}
+                          <button type="button" title={t('local.addFolderToQueue')}
+                                  class:queued={localQueueFeedbackKey === `folder:${group.folder}`}
+                                  disabled={localQueueFeedbackKey === `folder:${group.folder}`}
+                                  aria-label={t('aria.addFolderToQueue', { folder: group.folder })}
+                                  onclick={() => queueLocalFolder(group.folder)}>
+                            <span class="material-icon" aria-hidden="true">
+                              {localQueueFeedbackKey === `folder:${group.folder}` ? 'check' : 'playlist_add'}
+                            </span>
+                          </button>
+                        {/if}
+                      </div>
+                      {#each group.tracks as item}
+                        <div class="local-track-row" class:playing={isCurrentLocalTrack(item)}>
+                          <div class="local-track-text">
+                            <strong>{item.title}</strong>
+                            <span>{item.folder || localPathInput || t('local.musicFolder')}</span>
+                          </div>
+                          <div class="local-track-actions">
+                            <button type="button" title={t('local.playNow')}
+                                    aria-label={t('aria.playTrack', { title: item.title })}
+                                    onclick={() => playLocalTrack(item.index)}>
+                              <span class="material-icon" aria-hidden="true">play_arrow</span>
+                            </button>
+                            <button type="button" title={t('local.addToQueue')}
+                                    class:queued={localQueueFeedbackKey === `track:${item.index}`}
+                                    disabled={localQueueFeedbackKey === `track:${item.index}`}
+                                    aria-label={t('aria.addTrackToQueue', { title: item.title })}
+                                    onclick={() => queueLocalTrack(item.index)}>
+                              <span class="material-icon" aria-hidden="true">
+                                {localQueueFeedbackKey === `track:${item.index}` ? 'check' : 'playlist_add'}
+                              </span>
+                            </button>
+                          </div>
+                        </div>
+                      {/each}
+                    </section>
+                  {/each}
+                {/if}
+              </div>
+            {:else}
+              <div class="local-panel-list" aria-label={t('aria.localQueue')}>
+                {#if localManualQueue.length > 0}
                   <section class="local-folder-group">
-                    <div class="local-folder-head">
-                      <span>{group.folder}</span>
-                      {#if localRecursive && group.folder !== t('local.musicFolder')}
-                        <button type="button" title={t('local.addFolderToQueue')}
-                                class:queued={localQueueFeedbackKey === `folder:${group.folder}`}
-                                disabled={localQueueFeedbackKey === `folder:${group.folder}`}
-                                aria-label={t('aria.addFolderToQueue', { folder: group.folder })}
-                                onclick={() => queueLocalFolder(group.folder)}>
-                          <span class="material-icon" aria-hidden="true">
-                            {localQueueFeedbackKey === `folder:${group.folder}` ? 'check' : 'playlist_add'}
-                          </span>
-                        </button>
-                      {/if}
-                    </div>
-                    {#each group.tracks as item}
-                      <div class="local-track-row" class:playing={isCurrentLocalTrack(item)}>
+                    {#each localManualQueue as entry}
+                      <div class="local-track-row">
                         <div class="local-track-text">
-                          <strong>{item.title}</strong>
-                          <span>{item.folder || localPathInput || t('local.musicFolder')}</span>
+                          <strong>{entry.track.title}</strong>
+                          <span>{entry.track.folder || t('local.musicFolder')}</span>
                         </div>
                         <div class="local-track-actions">
-                          <button type="button" title={t('local.playNow')}
-                                  aria-label={t('aria.playTrack', { title: item.title })}
-                                  onclick={() => playLocalTrack(item.index)}>
-                            <span class="material-icon" aria-hidden="true">play_arrow</span>
-                          </button>
-                          <button type="button" title={t('local.addToQueue')}
-                                  class:queued={localQueueFeedbackKey === `track:${item.index}`}
-                                  disabled={localQueueFeedbackKey === `track:${item.index}`}
-                                  aria-label={t('aria.addTrackToQueue', { title: item.title })}
-                                  onclick={() => queueLocalTrack(item.index)}>
-                            <span class="material-icon" aria-hidden="true">
-                              {localQueueFeedbackKey === `track:${item.index}` ? 'check' : 'playlist_add'}
-                            </span>
+                          <button type="button" title={t('local.remove')}
+                                  aria-label={t('aria.removeTrack', { title: entry.track.title })}
+                                  onclick={() => removeLocalQueueEntry(entry.id)}>
+                            <span class="material-icon" aria-hidden="true">close</span>
                           </button>
                         </div>
                       </div>
                     {/each}
                   </section>
-                {/each}
-              {/if}
-            </div>
-          {:else}
-            <div class="local-panel-list" aria-label={t('aria.localQueue')}>
-              {#if localManualQueue.length > 0}
-                <section class="local-folder-group">
-                  {#each localManualQueue as entry}
-                    <div class="local-track-row">
-                      <div class="local-track-text">
-                        <strong>{entry.track.title}</strong>
-                        <span>{entry.track.folder || t('local.musicFolder')}</span>
+                {/if}
+                {#if localAutoplayQueue.length > 0}
+                  <section class="local-folder-group">
+                    <div class="local-folder-head"><span>{t('local.autoplayQueue')}</span></div>
+                    {#each localAutoplayQueue as item}
+                      <div class="local-track-row autoplay">
+                        <div class="local-track-text">
+                          <strong>{item.title}</strong>
+                          <span>{item.folder || t('local.musicFolder')}</span>
+                        </div>
                       </div>
-                      <div class="local-track-actions">
-                        <button type="button" title={t('local.remove')}
-                                aria-label={t('aria.removeTrack', { title: entry.track.title })}
-                                onclick={() => removeLocalQueueEntry(entry.id)}>
-                          <span class="material-icon" aria-hidden="true">close</span>
-                        </button>
-                      </div>
-                    </div>
-                  {/each}
-                </section>
-              {/if}
-              {#if localAutoplayQueue.length > 0}
-                <section class="local-folder-group">
-                  <div class="local-folder-head"><span>{t('local.autoplayQueue')}</span></div>
-                  {#each localAutoplayQueue as item}
-                    <div class="local-track-row autoplay">
-                      <div class="local-track-text">
-                        <strong>{item.title}</strong>
-                        <span>{item.folder || t('local.musicFolder')}</span>
-                      </div>
-                    </div>
-                  {/each}
-                </section>
-              {/if}
-            </div>
-          {/if}
-        </div>
-      </div>
-      <div class="local-panel-tabs" aria-label={t('aria.localPanelTabs')}>
-        <button type="button" class:active={localPanelTab === 'browser'}
-                onclick={() => localPanelTab = 'browser'}>
-          <span class="material-icon" aria-hidden="true">library_music</span>
-          <span>{t('local.files')}</span>
-        </button>
-        <button type="button" class:active={localPanelTab === 'queue'}
-                onclick={() => {
-                  localPanelTab = 'queue';
-                  refreshLocalPanel();
-                }}>
-          <span class="material-icon" aria-hidden="true">queue_music</span>
-          <span>{t('local.queue')}</span>
-        </button>
-      </div>
-    </aside>
-  {/if}
-  {#if radioPanelOpen && activeSource === 'radio'}
-    <aside class="local-panel radio-panel" transition:fly={{ x: -28, duration: 160 }} aria-label={t('aria.onlineRadio')}>
-      {#snippet radioStationRow(station, removable = false)}
-        <div class="local-track-row radio-station-row" class:playing={isCurrentRadioStation(station)}>
-          <div class="radio-station-logo">
-            {#if station.favicon}
-              <img src={station.favicon} alt="" loading="lazy"
-                   onerror={(event) => {
-                     event.currentTarget.style.display = 'none';
-                     const fallback = event.currentTarget.nextElementSibling;
-                     if (fallback instanceof HTMLElement) fallback.hidden = false;
-                   }} />
-              <span class="material-icon" aria-hidden="true" hidden>radio</span>
-            {:else}
-              <span class="material-icon" aria-hidden="true">radio</span>
-            {/if}
-          </div>
-          <div class="local-track-text">
-            <strong>{station.name}</strong>
-            <span>{radioStationSubtitle(station) || radioStationTags(station) || t('radio.live')}</span>
-          </div>
-          <div class="local-track-actions">
-            {#if isCurrentRadioStation(station) && radio.playing}
-              <button type="button" title={t('radio.stop')}
-                      aria-label={t('aria.stopStation', { station: station.name })}
-                      onclick={stopRadioPlayback}>
-                <span class="material-icon" aria-hidden="true">stop</span>
-              </button>
-            {:else}
-              <button type="button" title={t('radio.playNow')}
-                      aria-label={t('aria.playStation', { station: station.name })}
-                      onclick={() => playRadioStation(station)}>
-                <span class="material-icon" aria-hidden="true">play_arrow</span>
-              </button>
-            {/if}
-            <button type="button"
-                    title={isRadioFavorite(station) ? t('radio.removeFavorite') : t('radio.addFavorite')}
-                    aria-label={isRadioFavorite(station)
-                      ? t('aria.unfavoriteStation', { station: station.name })
-                      : t('aria.favoriteStation', { station: station.name })}
-                    class:queued={isRadioFavorite(station)}
-                    onclick={() => toggleRadioFavorite(station)}>
-              <span class="material-icon" aria-hidden="true">
-                {isRadioFavorite(station) ? 'favorite' : 'favorite_border'}
-              </span>
-            </button>
-            {#if removable}
-              <button type="button"
-                      title={t('radio.removeSaved')}
-                      aria-label={t('aria.removeSavedStation', { station: station.name })}
-                      onclick={() => removeManualStation(station)}>
-                <span class="material-icon" aria-hidden="true">delete</span>
-              </button>
+                    {/each}
+                  </section>
+                {/if}
+              </div>
             {/if}
           </div>
         </div>
-      {/snippet}
-      <div class="radio-panel-search">
-        <div class="folder-picker radio-search">
-          <div class="folder-path">
-            <input type="search"
-                   value={radioSearchInput}
-                   placeholder={t('radio.searchPlaceholder')}
-                   aria-label={t('radio.search')}
-                   oninput={(event) => scheduleRadioSearch(event.currentTarget.value)} />
-          </div>
-          <button class="folder-scan" type="button" aria-label={t('radio.search')}
-                  title={t('radio.search')}
-                  disabled={radioLoading}
-                  onclick={searchRadioStations}>
-            <span class="material-icon" aria-hidden="true">search</span>
+        <div class="local-panel-tabs" aria-label={t('aria.localPanelTabs')}>
+          <button type="button" class:active={localPanelTab === 'browser'}
+                  onclick={() => localPanelTab = 'browser'}>
+            <span class="material-icon" aria-hidden="true">library_music</span>
+            <span>{t('local.files')}</span>
           </button>
-          <button type="button" aria-label={t('radio.topStations')}
-                  disabled={radioLoading}
-                  onclick={refreshRadioPanel}>
-            <span class="material-icon" aria-hidden="true">refresh</span>
+          <button type="button" class:active={localPanelTab === 'queue'}
+                  onclick={() => {
+                    localPanelTab = 'queue';
+                    refreshLocalPanel();
+                  }}>
+            <span class="material-icon" aria-hidden="true">queue_music</span>
+            <span>{t('local.queue')}</span>
           </button>
         </div>
-        {#if radioPanelVisibleError}
-          <div class="local-error">{radioPanelVisibleError}</div>
-        {/if}
-      </div>
-      <div class="local-panel-scroll">
-        {#if radioPanelTab === 'manual'}
-          <div class="options-group radio-manual-form">
-            <label class="radio-manual-field">
-              <span>{t('radio.manualUrl')}</span>
-              <input type="url" bind:value={radioManualUrl} placeholder="https://..." />
-            </label>
-            <label class="radio-manual-field">
-              <span>{t('radio.manualName')}</span>
-              <input type="text" bind:value={radioManualName} />
-            </label>
-            <button class="folder-scan radio-manual-play" type="button"
-                    disabled={radioLoading || !radioManualUrl.trim()}
-                    onclick={playManualRadio}>
-              <span class="material-icon" aria-hidden="true">play_arrow</span>
-              <span>{t('radio.playUrl')}</span>
-            </button>
-          </div>
-          {#if radioManualStations.length > 0}
-            <div class="local-panel-list" aria-label={t('aria.radioBrowser')}>
-              <section class="local-folder-group">
-                <div class="local-folder-head"><span>{t('radio.savedUrls')}</span></div>
-                {#each radioManualStations as station}
-                  {@render radioStationRow(station, true)}
-                {/each}
-              </section>
-            </div>
-          {/if}
-        {:else}
-          <div class="local-panel-list" aria-label={t('aria.radioBrowser')}>
-            {#if radioLoading}
-              <div class="local-empty">{t('radio.loadingStations')}</div>
-            {:else if (radioPanelTab === 'favorites' ? radioFavorites : radioStations).length === 0}
-              <div class="local-empty">{t('radio.noStations')}</div>
-            {:else}
-              <section class="local-folder-group">
-                {#if radioPanelTab === 'discover' && !radioSearchInput.trim()}
-                  <div class="local-folder-head"><span>{t('radio.topStations')}</span></div>
-                {/if}
-                {#each (radioPanelTab === 'favorites' ? radioFavorites : radioStations) as station}
-                  {@render radioStationRow(station)}
-                {/each}
-              </section>
-            {/if}
-          </div>
-        {/if}
-      </div>
-      <div class="local-panel-tabs" aria-label={t('aria.radioPanelTabs')}>
-        <button type="button" class:active={radioPanelTab === 'discover'}
-                title={t('radio.discover')}
-                aria-label={t('radio.discover')}
-                onclick={() => {
-                  radioPanelTab = 'discover';
-                  radioStations = radioSearchInput.trim() ? radioStations : radioSuggestions;
-                  refreshRadioPanel();
-                }}>
-          <span class="material-icon" aria-hidden="true">travel_explore</span>
-        </button>
-        <button type="button" class:active={radioPanelTab === 'favorites'}
-                title={t('radio.favorites')}
-                aria-label={t('radio.favorites')}
-                onclick={() => {
-                  radioPanelTab = 'favorites';
-                  radioStations = radioFavorites;
-                  refreshRadioPanel();
-                }}>
-          <span class="material-icon" aria-hidden="true">favorite</span>
-        </button>
-        <button type="button" class:active={radioPanelTab === 'recent'}
-                title={t('radio.recent')}
-                aria-label={t('radio.recent')}
-                onclick={async () => {
-                  radioPanelTab = 'recent';
-                  radioLoading = true;
-                  radioError = '';
-                  try {
-                    const data = await getJson('/api/source/radio/suggestions?kind=recent&limit=24');
-                    radioStations = Array.isArray(data?.stations) ? data.stations : [];
-                    if (data?.error) radioError = data.error;
-                  } catch {
-                    radioError = t('error.loadRadioStations');
-                  } finally {
-                    radioLoading = false;
-                  }
-                }}>
-          <span class="material-icon" aria-hidden="true">history</span>
-        </button>
-        <button type="button" class:active={radioPanelTab === 'manual'}
-                title={t('radio.manual')}
-                aria-label={t('radio.manual')}
-                onclick={() => {
-                  radioPanelTab = 'manual';
-                  loadRadioManual();
-                }}>
-          <span class="material-icon" aria-hidden="true">link</span>
-        </button>
-      </div>
-    </aside>
-  {/if}
-  <main class="content">
-    <div class="stack">
-      {#if activeSource === 'vanilla'}
-        <div class="hero">
-          <span class="brand-logo game-title">{gameTitle}</span>
-        </div>
-      {:else if activeSource !== 'local'}
-        <div class="hero">
-          <span class="brand-logo game-title">{gameTitle}</span>
-          <span class="link-icon material-icon">link</span>
-          {#if activeSource === 'airplay'}
-            <svg class="brand-logo airplay-logo" viewBox="0 0 72 72" aria-label="AirPlay">
-              <rect x="10" y="12" width="52" height="34" rx="6" fill="none" stroke="currentColor" stroke-width="5"/>
-              <path d="M22 62h28L36 45 22 62z" fill="currentColor"/>
-            </svg>
-          {:else if activeSource === 'radio'}
-            <span class="brand-logo radio-logo material-icon" aria-label={t('source.radio')}>radio</span>
-          {:else}
-            <svg class="brand-logo spotify-logo" viewBox="0 0 496 512" xmlns="http://www.w3.org/2000/svg" aria-label="Spotify">
-              <path fill="#1DB954" d="M248 8C111.1 8 0 119.1 0 256s111.1 248 248 248 248-111.1 248-248S384.9 8 248 8z"/>
-              <path fill="#191414" d="M406.6 231.1c-5.2 0-8.4-1.3-12.9-3.9-71.2-42.5-198.5-52.7-280.9-29.7-3.6 1-8.1 2.6-12.9 2.6-13.2 0-23.3-10.3-23.3-23.6 0-13.6 8.4-21.3 17.4-23.9 35.2-10.3 74.6-15.2 117.5-15.2 73 0 149.5 15.2 205.4 47.8 7.8 4.5 12.9 10.7 12.9 22.6 0 13.6-11 23.3-23.2 23.3zm-31 76.2c-5.2 0-8.7-2.3-12.3-4.2-62.5-37-155.7-51.9-238.6-29.4-4.8 1.3-7.4 2.6-11.9 2.6-10.7 0-19.4-8.7-19.4-19.4s5.2-17.8 15.5-20.7c27.8-7.8 56.2-13.6 97.8-13.6 64.9 0 127.6 16.1 177 45.5 8.1 4.8 11.3 11 11.3 19.7-.1 10.8-8.5 19.5-19.4 19.5zm-26.9 65.6c-4.2 0-6.8-1.3-10.7-3.6-62.4-37.6-135-39.2-206.7-24.5-3.9 1-9.4 2.6-11.9 2.6-9.7 0-15.8-7.7-15.8-15.8 0-10.3 6.1-15.2 13.6-16.8 81.9-18.1 165.6-16.5 237 26.2 6.1 3.9 9.7 7.4 9.7 16.5s-7.1 15.4-15.2 15.4z"/>
-            </svg>
-          {/if}
-        </div>
-      {/if}
-
-      <!-- Active source widget: keep one compact center surface. -->
-      {#if !online}
-        <!-- intentionally empty -->
-      {:else if activeSource === 'vanilla'}
-        <!-- Vanilla Streamer Mode: no playback info, just the Forza logo above. -->
-      {:else if activeSource === 'airplay'}
-        {#if airplayIcon === 'connect'}
-          <div class="np np-prompt">
-            <div class="np-icon">
-              <span class="material-icon icon-away" aria-label={t('aria.connectAirPlay')}>airplay</span>
-            </div>
-            <div class="np-text">
-              <div class="np-title prompt-title">{t('prompt.selectAirPlay', { device: airplay.deviceName || 'FH6 Radio' })}</div>
-              <div class="np-artist">{t('prompt.fromAirPlay')}</div>
-            </div>
-          </div>
-        {:else}
-          <div class="np airplay-widget">
-            <div class="np-icon">
-              {#if airplayIcon === 'eq'}
-                <div class="eq" aria-label={t('aria.airplayPlaying')}>
-                  <span class="bar b1"></span>
-                  <span class="bar b2"></span>
-                  <span class="bar b3"></span>
-                </div>
-              {:else}
-                <span class="material-icon icon-pause" aria-label={t('aria.airplayPaused')}>pause_circle</span>
-              {/if}
-            </div>
-            <div class="np-text">
-              <div class="np-title">{track.title || t('source.airplay')}</div>
-              <div class="np-artist">{track.artist || (airplay.connected ? t('source.connected') : t('prompt.waitingAirPlay'))}</div>
-            </div>
-          </div>
-        {/if}
-      {:else if activeSource === 'local'}
-        <div class="local-widget">
-          <div class="local-player">
-            <div class="np">
-              <div class="np-icon">
-                {#if localReady && local.playing}
-                  <div class="eq" aria-label={t('aria.localFilesPlaying')}>
-                    <span class="bar b1"></span>
-                    <span class="bar b2"></span>
-                    <span class="bar b3"></span>
-                  </div>
-                {:else if localReady}
-                  <span class="material-icon icon-pause" aria-label={t('aria.localFilesPaused')}>pause_circle</span>
-                {:else}
-                  <span class="material-icon icon-away icon-folder" aria-label={t('aria.chooseLocalMusicFolder')}>folder_open</span>
-                {/if}
-              </div>
-              <div class="np-text">
-                <div class="np-title">{track.title || t('source.local')}</div>
-                <div class="np-artist">
-                  {track.artist || (localReady ? tracksLabel(local.trackCount) : t('local.chooseMusicFolder'))}
-                </div>
-              </div>
-            </div>
-
-            <div class="local-progress" class:disabled={!localReady || localDurationMs <= 0}>
-              <span>{formatTime(localReady ? localPositionMs : 0)}</span>
-              <button type="button" class="progress-track" aria-label={t('aria.seek')}
-                      disabled={!localReady || localDurationMs <= 0}
-                      onclick={(event) => {
-                        if (!localReady || localDurationMs <= 0) return;
-                        const rect = event.currentTarget.getBoundingClientRect();
-                        const pct = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
-                        localAction('seek', { positionMs: Math.round(localDurationMs * pct) });
-                      }}>
-                <span style={`width: ${localReady ? localProgress : 0}%`}></span>
-              </button>
-              <span>{formatTime(localReady ? localDurationMs : 0)}</span>
-            </div>
-
-            <div class="transport">
-              <button type="button" aria-label={t('aria.previous')} disabled={!localReady || savingLocal}
-                      onclick={() => localAction('previous')}>
-                <span class="material-icon" aria-hidden="true">skip_previous</span>
-              </button>
-              <button type="button" class="play-button" aria-label={local.playing ? t('aria.pause') : t('aria.play')}
-                      disabled={!localReady || savingLocal}
-                      onclick={() => localAction(local.playing ? 'pause' : 'play')}>
-                <span class="material-icon" aria-hidden="true">{local.playing ? 'pause' : 'play_arrow'}</span>
-              </button>
-              <button type="button" aria-label={t('aria.next')} disabled={!localReady || savingLocal}
-                      onclick={() => localAction('next')}>
-                <span class="material-icon" aria-hidden="true">skip_next</span>
-              </button>
-            </div>
-
-            <div class="local-secondary">
-              <button type="button" class:active={localPanelOpen}
-                      aria-label={t('aria.localFilesFolder')}
-                      onclick={toggleLocalPanel}>
-                <span class="material-icon" aria-hidden="true">folder_open</span>
-              </button>
-              <button type="button" class:active={localRecursiveInput}
-                      aria-label={t('aria.includeSubfolders')}
-                      disabled={savingLocal || !localPathInput.trim()}
-                      onclick={() => {
-                        localRecursiveInput = !localRecursiveInput;
-                        saveLocalLibrary({ recursive: localRecursiveInput });
-                      }}>
-                <span class="material-icon" aria-hidden="true">account_tree</span>
-              </button>
-              <button type="button" class:active={localShuffleInput}
-                      aria-label={t('aria.shuffleLocalFiles')}
-                      disabled={savingLocal || !localPathInput.trim()}
-                      onclick={() => {
-                        localShuffleInput = !localShuffleInput;
-                        saveLocalLibrary({ shuffle: localShuffleInput });
-                      }}>
-                <span class="material-icon" aria-hidden="true">shuffle</span>
-              </button>
-              <div class="volume-control local-volume-control" class:open={localVolumeOpen}>
-                {#if localVolumeOpen}
-                  <div class="volume-popover">
-                    <input class="volume-slider-vertical"
-                           type="range" min="0" max={localVolumeMax} step="1"
-                           value={localVolume}
-                           disabled={savingOptions}
-                           aria-label={t('aria.localFilesVolume')}
-                           oninput={(event) => previewLocalVolume(event.currentTarget.value)}
-                           onchange={commitLocalVolume} />
-                    <span>{localVolume}%</span>
-                  </div>
-                {/if}
-                <button type="button"
-                        class="volume-button"
-                        aria-label={t('aria.localFilesVolume')}
-                        aria-expanded={localVolumeOpen}
-                        disabled={savingOptions}
-                        onclick={() => localVolumeOpen = !localVolumeOpen}>
-                  <span class="material-icon" aria-hidden="true">{localVolumeIcon}</span>
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      {:else if activeSource === 'radio'}
-        <div class="local-widget radio-widget">
-          <div class="local-player">
-            <div class="np">
-              <div class="np-icon">
-                {#if radio.playing}
-                  <div class="eq" aria-label={t('radio.live')}>
-                    <span class="bar b1"></span>
-                    <span class="bar b2"></span>
-                    <span class="bar b3"></span>
-                  </div>
-                {:else}
-                  <span class="material-icon icon-away" aria-label={t('aria.onlineRadio')}>radio</span>
-                {/if}
-              </div>
-              <div class="np-text">
-                <div class="np-title">{radio.stationName || t('source.radio')}</div>
-              </div>
-            </div>
-            {#if radioPanelVisibleError}
-              <div class="local-error">{radioPanelVisibleError}</div>
-            {/if}
-            <div class="local-secondary">
-              <button type="button" class:active={radioPanelOpen}
-                      aria-label={t('aria.onlineRadio')}
-                      onclick={toggleRadioPanel}>
-                <span class="material-icon" aria-hidden="true">travel_explore</span>
-              </button>
-              <div class="volume-control radio-volume-control" class:open={radioVolumeOpen}>
-                {#if radioVolumeOpen}
-                  <div class="volume-popover">
-                    <input class="volume-slider-vertical"
-                           type="range" min="0" max={localVolumeMax} step="1"
-                           value={localVolume}
-                           disabled={savingOptions}
-                           aria-label={t('options.trackVolume')}
-                           oninput={(event) => previewLocalVolume(event.currentTarget.value)}
-                           onchange={commitLocalVolume} />
-                    <span>{localVolume}%</span>
-                  </div>
-                {/if}
-                <button type="button"
-                        class="volume-button"
-                        aria-label={t('options.trackVolume')}
-                        aria-expanded={radioVolumeOpen}
-                        disabled={savingOptions}
-                        onclick={() => radioVolumeOpen = !radioVolumeOpen}>
-                  <span class="material-icon" aria-hidden="true">{localVolumeIcon}</span>
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      {:else}
-        <div class="devapp">
-          <button type="button" class="devapp-toggle"
-                  aria-expanded={devappOpen}
-                  onclick={() => { devappOpen = !devappOpen; if (devappOpen) loadDevApp(); }}>
-            <span class="material-icon" aria-hidden="true">developer_mode</span>
-            <span>{t('devapp.title')}</span>
-            <span class="devapp-state">{devappInfo.custom
-              ? t('devapp.using', { id: devappInfo.clientId.slice(0, 6) + '…' })
-              : t('devapp.default')}</span>
-            <span class="material-icon" aria-hidden="true">{devappOpen ? 'expand_less' : 'expand_more'}</span>
-          </button>
-          {#if devappOpen}
-            <div class="devapp-body">
-              <p class="devapp-help">{t('devapp.help')}</p>
-              <label class="devapp-label" for="devapp-redirect">{t('devapp.redirect')}</label>
-              <div class="devapp-row">
-                <input id="devapp-redirect" class="devapp-input" readonly value={devappInfo.redirectUri} />
-                <button type="button" class="devapp-btn" onclick={copyRedirectUri}>{t('devapp.copy')}</button>
-              </div>
-              <label class="devapp-label" for="devapp-client">{t('devapp.clientId')}</label>
-              <div class="devapp-row">
-                <input id="devapp-client" class="devapp-input" spellcheck="false" autocomplete="off"
-                       maxlength="32" placeholder="0123456789abcdef0123456789abcdef"
-                       bind:value={devappInput} />
-                <button type="button" class="devapp-btn" disabled={devappBusy}
-                        onclick={() => saveDevApp(false)}>{t('devapp.save')}</button>
-              </div>
-              <div class="devapp-row devapp-actions">
-                <button type="button" class="oauth-btn" disabled={oauthBusy || !devappInfo.custom}
-                        onclick={startSpotifyOAuth}>
-                  <span class="material-icon" aria-hidden="true">login</span>
-                  <span>{oauthBusy ? t('oauth.opening') : t('devapp.login')}</span>
-                </button>
-                {#if devappInfo.custom}
-                  <button type="button" class="devapp-btn devapp-link" disabled={devappBusy}
-                          onclick={() => saveDevApp(true)}>{t('devapp.reset')}</button>
-                {/if}
-              </div>
-              {#if devappMsg}<div class={devappErr ? 'oauth-error' : 'devapp-ok'}>{devappMsg}</div>{/if}
-              {#if oauthError}<div class="oauth-error">{oauthError}</div>{/if}
-            </div>
-          {/if}
-        </div>
-        {#if spotifyIcon === 'connect'}
-          <div class="np np-prompt">
-            <div class="np-icon">
-              <span class="material-icon icon-away" aria-label={t('aria.connectSpotify')}>devices_other</span>
-            </div>
-            <div class="np-text">
-              <div class="np-title prompt-title">{t('prompt.connectSpotify')}</div>
-              <div class="np-artist">{t('prompt.inSpotifyApp')}</div>
-            </div>
-          </div>
-          {#if !spotifyAuthed}
-            <div class="spotify-oauth">
-              <div class="oauth-or">{t('oauth.or')}</div>
-              <button type="button" class="oauth-btn"
-                      aria-label={t('aria.loginSpotify')}
-                      onclick={startSpotifyOAuth} disabled={oauthBusy}>
-                <span class="material-icon" aria-hidden="true">login</span>
-                <span>{oauthBusy ? t('oauth.opening') : t('oauth.login')}</span>
-              </button>
-              {#if oauthError}<div class="oauth-error">{oauthError}</div>{/if}
-            </div>
-          {/if}
-        {:else}
-          <div class="np">
-            <div class="np-icon">
-              {#if spotifyIcon === 'eq'}
-                <div class="eq" aria-label={t('aria.spotifyPlaying')}>
-                  <span class="bar b1"></span>
-                  <span class="bar b2"></span>
-                  <span class="bar b3"></span>
-                </div>
-              {:else if spotifyIcon === 'pause'}
-                <span class="material-icon icon-pause" aria-label={t('aria.spotifyPaused')}>pause_circle</span>
-              {:else}
-                <span class="material-icon icon-away" aria-label={t('aria.playingElsewhere')}>devices_other</span>
-              {/if}
-            </div>
-            {#if track.title}
-              <div class="np-text">
-                <div class="np-title">{track.title}</div>
-                {#if track.artist}<div class="np-artist">{track.artist}</div>{/if}
-              </div>
-            {:else if spotifyIcon === 'away'}
-              <div class="np-text">
-                <div class="np-title prompt-title">{t('prompt.playingElsewhere')}</div>
-                <div class="np-artist">{t('prompt.selectSpotify')}</div>
-              </div>
-            {/if}
-          </div>
-        {/if}
-      {/if}
-    </div>
-    {#if showDrivingIndicator}
-      <div class="speed-indicator" class:has-dynamic={showDynamicBar}
-           aria-label={t('aria.drivingSpeed')}>
-        <div class="speed-readout">{drivingSpeedLabel}</div>
-        <div class="speed-bar" aria-hidden="true">
-          <span style={`width: ${drivingVolumeFill}%`}></span>
-        </div>
-        {#if showDynamicBar}
-          <div class={`speed-state-bar ${dynStateClass}`} aria-hidden="true">
-            <div class="speed-state-track">
-              <span class="speed-state-fill" style={`width: ${dynSpeedPos}%`}></span>
-              <span class="speed-state-buffer"
-                    style={`left: ${dynBufferLeftPos}%; width: ${dynBufferWidth}%`}></span>
-            </div>
-            <span class="speed-state-peak" style={`left: ${dynPeakPos}%`}></span>
-            <span class="speed-state-threshold" style={`left: ${dynThresholdPos}%`}></span>
-          </div>
-        {/if}
-      </div>
+      </aside>
     {/if}
-  </main>
+    {#if radioPanelOpen && activeSource === 'radio'}
+      <aside class="local-panel radio-panel" aria-label={t('aria.onlineRadio')}>
+        {#snippet radioStationRow(station, removable = false)}
+          <div class="local-track-row radio-station-row" class:playing={isCurrentRadioStation(station)}>
+            <div class="radio-station-logo">
+              {#if station.favicon}
+                <img src={station.favicon} alt="" loading="lazy"
+                     onerror={(event) => {
+                       event.currentTarget.style.display = 'none';
+                       const fallback = event.currentTarget.nextElementSibling;
+                       if (fallback instanceof HTMLElement) fallback.hidden = false;
+                     }} />
+                <span class="material-icon" aria-hidden="true" hidden>radio</span>
+              {:else}
+                <span class="material-icon" aria-hidden="true">radio</span>
+              {/if}
+            </div>
+            <div class="local-track-text">
+              <strong>{station.name}</strong>
+              <span>{radioStationSubtitle(station) || radioStationTags(station) || t('radio.live')}</span>
+            </div>
+            <div class="local-track-actions">
+              {#if isCurrentRadioStation(station) && radio.playing}
+                <button type="button" title={t('radio.stop')}
+                        aria-label={t('aria.stopStation', { station: station.name })}
+                        onclick={stopRadioPlayback}>
+                  <span class="material-icon" aria-hidden="true">stop</span>
+                </button>
+              {:else}
+                <button type="button" title={t('radio.playNow')}
+                        aria-label={t('aria.playStation', { station: station.name })}
+                        onclick={() => playRadioStation(station)}>
+                  <span class="material-icon" aria-hidden="true">play_arrow</span>
+                </button>
+              {/if}
+              <button type="button"
+                      title={isRadioFavorite(station) ? t('radio.removeFavorite') : t('radio.addFavorite')}
+                      aria-label={isRadioFavorite(station)
+                        ? t('aria.unfavoriteStation', { station: station.name })
+                        : t('aria.favoriteStation', { station: station.name })}
+                      class:queued={isRadioFavorite(station)}
+                      onclick={() => toggleRadioFavorite(station)}>
+                <span class="material-icon" aria-hidden="true">
+                  {isRadioFavorite(station) ? 'favorite' : 'favorite_border'}
+                </span>
+              </button>
+              {#if removable}
+                <button type="button"
+                        title={t('radio.removeSaved')}
+                        aria-label={t('aria.removeSavedStation', { station: station.name })}
+                        onclick={() => removeManualStation(station)}>
+                  <span class="material-icon" aria-hidden="true">delete</span>
+                </button>
+              {/if}
+            </div>
+          </div>
+        {/snippet}
+        <div class="radio-panel-search">
+          <div class="folder-picker radio-search">
+            <div class="folder-path">
+              <input type="search"
+                     value={radioSearchInput}
+                     placeholder={t('radio.searchPlaceholder')}
+                     aria-label={t('radio.search')}
+                     oninput={(event) => scheduleRadioSearch(event.currentTarget.value)} />
+            </div>
+            <button class="folder-scan" type="button" aria-label={t('radio.search')}
+                    title={t('radio.search')}
+                    disabled={radioLoading}
+                    onclick={searchRadioStations}>
+              <span class="material-icon" aria-hidden="true">search</span>
+            </button>
+            <button type="button" aria-label={t('radio.topStations')}
+                    disabled={radioLoading}
+                    onclick={refreshRadioPanel}>
+              <span class="material-icon" aria-hidden="true">refresh</span>
+            </button>
+          </div>
+          {#if radioPanelVisibleError}
+            <div class="local-error">{radioPanelVisibleError}</div>
+          {/if}
+        </div>
+        <div class="local-panel-scroll">
+          {#if radioPanelTab === 'manual'}
+            <div class="options-group radio-manual-form">
+              <label class="radio-manual-field">
+                <span>{t('radio.manualUrl')}</span>
+                <input type="url" bind:value={radioManualUrl} placeholder="https://..." />
+              </label>
+              <label class="radio-manual-field">
+                <span>{t('radio.manualName')}</span>
+                <input type="text" bind:value={radioManualName} />
+              </label>
+              <button class="folder-scan radio-manual-play" type="button"
+                      disabled={radioLoading || !radioManualUrl.trim()}
+                      onclick={playManualRadio}>
+                <span class="material-icon" aria-hidden="true">play_arrow</span>
+                <span>{t('radio.playUrl')}</span>
+              </button>
+            </div>
+            {#if radioManualStations.length > 0}
+              <div class="local-panel-list" aria-label={t('aria.radioBrowser')}>
+                <section class="local-folder-group">
+                  <div class="local-folder-head"><span>{t('radio.savedUrls')}</span></div>
+                  {#each radioManualStations as station}
+                    {@render radioStationRow(station, true)}
+                  {/each}
+                </section>
+              </div>
+            {/if}
+          {:else}
+            <div class="local-panel-list" aria-label={t('aria.radioBrowser')}>
+              {#if radioLoading}
+                <div class="local-empty">{t('radio.loadingStations')}</div>
+              {:else if (radioPanelTab === 'favorites' ? radioFavorites : radioStations).length === 0}
+                <div class="local-empty">{t('radio.noStations')}</div>
+              {:else}
+                <section class="local-folder-group">
+                  {#if radioPanelTab === 'discover' && !radioSearchInput.trim()}
+                    <div class="local-folder-head"><span>{t('radio.topStations')}</span></div>
+                  {/if}
+                  {#each (radioPanelTab === 'favorites' ? radioFavorites : radioStations) as station}
+                    {@render radioStationRow(station)}
+                  {/each}
+                </section>
+              {/if}
+            </div>
+          {/if}
+        </div>
+        <div class="local-panel-tabs" aria-label={t('aria.radioPanelTabs')}>
+          <button type="button" class:active={radioPanelTab === 'discover'}
+                  title={t('radio.discover')}
+                  aria-label={t('radio.discover')}
+                  onclick={() => {
+                    radioPanelTab = 'discover';
+                    radioStations = radioSearchInput.trim() ? radioStations : radioSuggestions;
+                    refreshRadioPanel();
+                  }}>
+            <span class="material-icon" aria-hidden="true">travel_explore</span>
+          </button>
+          <button type="button" class:active={radioPanelTab === 'favorites'}
+                  title={t('radio.favorites')}
+                  aria-label={t('radio.favorites')}
+                  onclick={() => {
+                    radioPanelTab = 'favorites';
+                    radioStations = radioFavorites;
+                    refreshRadioPanel();
+                  }}>
+            <span class="material-icon" aria-hidden="true">favorite</span>
+          </button>
+          <button type="button" class:active={radioPanelTab === 'recent'}
+                  title={t('radio.recent')}
+                  aria-label={t('radio.recent')}
+                  onclick={async () => {
+                    radioPanelTab = 'recent';
+                    radioLoading = true;
+                    radioError = '';
+                    try {
+                      const data = await getJson('/api/source/radio/suggestions?kind=recent&limit=24');
+                      radioStations = Array.isArray(data?.stations) ? data.stations : [];
+                      if (data?.error) radioError = data.error;
+                    } catch {
+                      radioError = t('error.loadRadioStations');
+                    } finally {
+                      radioLoading = false;
+                    }
+                  }}>
+            <span class="material-icon" aria-hidden="true">history</span>
+          </button>
+          <button type="button" class:active={radioPanelTab === 'manual'}
+                  title={t('radio.manual')}
+                  aria-label={t('radio.manual')}
+                  onclick={() => {
+                    radioPanelTab = 'manual';
+                    loadRadioManual();
+                  }}>
+            <span class="material-icon" aria-hidden="true">link</span>
+          </button>
+        </div>
+      </aside>
+    {/if}
+  </div>
 
   <footer class="credit">
     <a class="discord-link" href="https://discord.gg/NZT9uNdYbM" target="_blank"
@@ -3392,13 +3384,9 @@
     {#if creditIntegrityWarning || bridgeCreditIntegrityWarning}
       <div class="credit-warning">{t('footer.creditWarning')}</div>
     {/if}
+    <span class="port-credit">FH4 port · darianski143</span>
   </footer>
 
-  <button class="options-label" class:visible={showOptionsLabel} class:opening={optionsOpen}
-          type="button" disabled={!showOptionsLabel || optionsOpen} aria-label={t('aria.options')}
-          onclick={() => optionsOpen = true}>
-    <span class="material-icon" aria-hidden="true">settings</span>
-  </button>
 
   {#if optionsOpen && showOptionsLabel}
     <aside class="options-panel" transition:fly={{ x: 28, duration: 160 }} aria-label={t('aria.options')}>
@@ -4206,169 +4194,7 @@
 </div>
 
 <style>
-  .app {
-    display: flex;
-    flex-direction: column;
-    position: relative;
-    min-height: 100dvh;
-    background: var(--bg);
-    overflow: hidden;
-  }
 
-  .backdrop-car {
-    position: fixed;
-    inset: 0;
-    z-index: 0;
-    pointer-events: none;
-    background-image: url('/car-silhouette.webp');
-    background-repeat: no-repeat;
-    background-position: calc(50% + 3px) calc(50% + clamp(0rem, 2vh, 1.5rem));
-    background-size: min(1220px, 150vw) auto;
-    opacity: 0.68;
-  }
-
-  .version-label {
-    position: fixed;
-    top: 1rem;
-    right: 1rem;
-    z-index: 20;
-    font-size: 0.78rem;
-    font-weight: 500;
-    line-height: 1.2;
-    color: var(--text-secondary);
-    opacity: 0.42;
-    letter-spacing: 0;
-    pointer-events: none;
-    user-select: none;
-  }
-
-  .source-label {
-    position: fixed;
-    top: 1rem;
-    left: 1rem;
-    z-index: 24;
-    min-width: 4.35rem;
-    height: 2.6rem;
-    padding: 0 0.55rem 0 0.65rem;
-    gap: 0.34rem;
-    border: 1px solid rgba(255,255,255,0.12);
-    border-radius: 0.5rem;
-    background: rgba(16,16,16,0.58);
-    box-shadow:
-      0 1px 2px rgba(0,0,0,0.22),
-      inset 0 1px 0 rgba(255,255,255,0.07);
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
-    cursor: pointer;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    pointer-events: none;
-    visibility: hidden;
-    opacity: 0;
-    transform: translateX(-10px);
-  }
-  .source-label.visible {
-    pointer-events: auto;
-    visibility: visible;
-    opacity: 0.78;
-    transform: translateX(0);
-  }
-  .source-label .material-icon {
-    font-size: 1.54rem;
-  }
-  .source-local-icon {
-    color: var(--text-secondary);
-  }
-  .source-spotify-icon {
-    width: 1.43rem;
-    height: 1.43rem;
-    display: block;
-    color: currentColor;
-    opacity: 0.95;
-  }
-  .source-airplay-icon {
-    width: 1.51rem;
-    height: 1.51rem;
-    display: block;
-    color: currentColor;
-    opacity: 0.95;
-  }
-  .source-arrow {
-    color: var(--text-secondary);
-    opacity: 0.9;
-  }
-  .source-label.visible:hover,
-  .source-label.visible:focus-visible,
-  .source-label.opening {
-    color: var(--text-primary);
-    opacity: 0.95;
-    border-color: rgba(255,255,255,0.2);
-    background: rgba(28,28,28,0.72);
-  }
-  .source-menu {
-    position: fixed;
-    top: 4rem;
-    left: 1rem;
-    z-index: 35;
-    width: min(270px, calc(100vw - 2rem));
-    display: grid;
-    gap: 0.45rem;
-  }
-  .source-menu button {
-    min-height: 58px;
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    border-radius: 8px;
-    background: rgba(18, 18, 18, 0.72);
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
-    color: var(--text-secondary);
-    font: inherit;
-    cursor: pointer;
-    display: grid;
-    grid-template-columns: 32px minmax(0, 1fr);
-    align-items: center;
-    gap: 0.65rem;
-    padding: 0.65rem 0.8rem;
-    text-align: left;
-    overflow: hidden;
-  }
-  .source-menu .material-icon,
-  .source-menu .source-spotify-icon,
-  .source-menu .source-airplay-icon {
-    width: 28px;
-    height: 28px;
-    display: grid;
-    place-items: center;
-    color: currentColor;
-    font-size: 24px;
-    line-height: 1;
-    overflow: hidden;
-  }
-  .source-menu button:hover,
-  .source-menu button:focus-visible,
-  .source-menu button.active {
-    color: var(--text-primary);
-    border-color: rgba(255, 255, 255, 0.22);
-    background: rgba(32, 32, 32, 0.78);
-  }
-  .source-menu strong,
-  .source-menu small {
-    display: block;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .source-menu strong {
-    font-size: 0.88rem;
-    font-weight: 600;
-  }
-  .source-menu small {
-    margin-top: 0.12rem;
-    font-size: 0.72rem;
-    color: var(--text-secondary);
-  }
 
   .folder-picker,
   .transport button,
@@ -4392,84 +4218,6 @@
     backdrop-filter: blur(14px);
     -webkit-backdrop-filter: blur(14px);
   }
-
-  .content {
-    flex: 1;
-    display: flex;
-    position: relative;
-    z-index: 1;
-    align-items: center;
-    justify-content: center;
-    padding: 1.5rem 1rem;
-    max-width: 600px;
-    width: 100%;
-    margin: 0 auto;
-  }
-
-  .stack {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 1.25rem;
-    width: 100%;
-  }
-
-  /* ── Hero (logos) ── */
-  .hero {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.75rem;
-  }
-  .brand-logo  { height: auto; object-fit: contain; }
-  .game-title {
-    max-width: min(140px, 30vw);
-    color: var(--text-primary);
-    font-size: min(1rem, 4vw);
-    font-weight: 700;
-    line-height: 1.05;
-    text-align: center;
-  }
-  .spotify-logo{ width: min(52px, 12vw); }
-  .airplay-logo {
-    width: min(58px, 13vw);
-    color: var(--text-primary);
-  }
-  .radio-logo {
-    width: min(58px, 13vw);
-    height: min(58px, 13vw);
-    display: grid;
-    place-items: center;
-    color: var(--text-primary);
-    font-size: min(56px, 12vw);
-  }
-  .link-icon {
-    font-size: 1.5rem;
-    color: var(--text-secondary);
-    opacity: 0.5;
-  }
-
-  /* ── Status line ── */
-  .status-line {
-    position: fixed;
-    top: 1rem;
-    left: 50%;
-    z-index: 22;
-    transform: translateX(-50%);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: max-content;
-    max-width: min(56vw, 420px);
-    font-size: 1rem;
-    font-weight: 500;
-    line-height: 1;
-    pointer-events: none;
-    white-space: nowrap;
-  }
-  .status-line.ok    { color: var(--accent); }
-  .status-line.warn  { color: #f5a623; }
-  .status-line.idle  { color: var(--text-secondary); opacity: 0.7; }
 
   /* ── Now-playing widget (icon + title together) ── */
   .np {
@@ -4501,7 +4249,7 @@
     display: block;
   }
   .icon-pause { color: var(--text-secondary); }
-  .icon-away  { color: #f5a623; }
+  .icon-away  { color: var(--warn); }
   .icon-folder { color: var(--text-secondary); }
 
   .np-text {
@@ -4524,7 +4272,7 @@
     max-width: 100%;
   }
   .prompt-title {
-    color: #f5a623;
+    color: var(--warn);
   }
   .np-artist {
     font-size: 0.85rem;
@@ -4916,7 +4664,7 @@
     height: 100%;
     min-width: 0;
     border-radius: inherit;
-    background: linear-gradient(90deg, rgba(29, 185, 84, 0.55), rgba(255, 255, 255, 0.88));
+    background: linear-gradient(90deg, rgba(255, 45, 138, 0.55), rgba(255, 255, 255, 0.88));
     transition: width 460ms cubic-bezier(0.16, 1, 0.3, 1);
     will-change: width;
   }
@@ -4966,7 +4714,7 @@
   /* Increasing — green, kept translucent so the volume bar stays the focus. */
   .speed-state-bar.accel .speed-state-fill {
     background: linear-gradient(90deg,
-      rgba(29, 185, 84, 0.38), rgba(120, 255, 170, 0.58));
+      rgba(255, 45, 138, 0.38), rgba(255, 170, 90, 0.58));
   }
   .speed-state-bar.hold .speed-state-fill {
     background: linear-gradient(90deg,
@@ -5048,7 +4796,7 @@
     text-align: center;
   }
   .local-error {
-    color: #f5a623;
+    color: var(--warn);
     text-align: center;
   }
 
@@ -5075,120 +4823,6 @@
     50%      { transform: scaleY(1.0);  }
   }
 
-  /* ── Footer ── */
-  .credit {
-    position: relative;
-    z-index: 1;
-    padding: 1rem;
-    text-align: center;
-  }
-  .credit-text,
-  .discord-link {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-  }
-  .credit-text,
-  .discord-link,
-  .source-label,
-  .options-label {
-    appearance: none;
-    -webkit-appearance: none;
-    font-family: var(--font-sans);
-    font-size: 0.78rem;
-    font-weight: 400;
-    line-height: 1.2;
-    letter-spacing: 0;
-    color: var(--text-secondary);
-    opacity: 0.35;
-    text-transform: none;
-    text-decoration: none;
-    transition: color 140ms ease, opacity 140ms ease, transform 160ms ease;
-  }
-  .credit-text:hover,
-  .credit-text:focus-visible,
-  .discord-link:hover,
-  .discord-link:focus-visible {
-    color: var(--text-primary);
-    opacity: 0.62;
-  }
-  .credit-text:hover,
-  .credit-text:focus-visible,
-  .discord-link:hover,
-  .discord-link:focus-visible {
-    text-decoration: none;
-  }
-  .discord-icon {
-    width: 1.63rem;
-    height: 1.24rem;
-    display: block;
-    fill: currentColor;
-  }
-  .discord-link {
-    position: fixed;
-    left: 1rem;
-    bottom: calc(1rem + var(--error-offset, 0px));
-    width: 2.34rem;
-    height: 2.34rem;
-    z-index: 20;
-  }
-  .credit-warning {
-    margin-top: 0.25rem;
-    font-size: 0.68rem;
-    line-height: 1.2;
-    color: #f5a623;
-    opacity: 0.7;
-  }
-
-  /* ── Options ── */
-  .options-label {
-    position: fixed;
-    right: 1rem;
-    bottom: calc(1rem + var(--error-offset, 0px));
-    z-index: 20;
-    border: 1px solid rgba(255, 255, 255, 0.10);
-    border-radius: 8px;
-    background: rgba(16, 16, 16, 0.42);
-    box-shadow:
-      0 1px 2px rgba(0, 0, 0, 0.22),
-      inset 0 1px 0 rgba(255, 255, 255, 0.06);
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
-    cursor: pointer;
-    width: 2.34rem;
-    height: 2.34rem;
-    padding: 0;
-    margin: 0;
-    align-items: center;
-    justify-content: center;
-    text-align: center;
-    pointer-events: none;
-    visibility: hidden;
-    opacity: 0;
-    transform: translateX(10px);
-  }
-  .options-label.visible {
-    display: inline-flex;
-    pointer-events: auto;
-    visibility: visible;
-    opacity: 0.35;
-    transform: translateX(0);
-  }
-  .options-label .material-icon {
-    font-size: 1.63rem;
-  }
-  .options-label.visible:hover,
-  .options-label.visible:focus-visible {
-    color: var(--text-primary);
-    opacity: 0.78;
-    border-color: rgba(255, 255, 255, 0.18);
-    background: rgba(28, 28, 28, 0.58);
-  }
-  .options-label.opening {
-    pointer-events: none;
-    opacity: 0;
-    transform: translateX(34px);
-  }
   .options-panel,
   .local-panel {
     position: fixed;
@@ -5392,9 +5026,9 @@
   .local-track-actions button.queued:disabled,
   .local-folder-head button.queued,
   .local-folder-head button.queued:disabled {
-    color: #39d979;
-    border-color: rgba(57, 217, 121, 0.45);
-    background: rgba(57, 217, 121, 0.14);
+    color: #ff5aa5;
+    border-color: rgba(255, 45, 138, 0.45);
+    background: rgba(255, 45, 138, 0.14);
     cursor: default;
     opacity: 1;
   }
@@ -5456,8 +5090,8 @@
     padding-left: 0.52rem;
   }
   .local-track-row.playing {
-    border-color: rgba(57, 217, 121, 0.46);
-    background: rgba(57, 217, 121, 0.12);
+    border-color: rgba(255, 45, 138, 0.46);
+    background: rgba(255, 45, 138, 0.12);
   }
   .local-track-row.playing .local-track-text strong {
     color: var(--text-primary);
@@ -5885,7 +5519,7 @@
     height: 100%;
     min-width: 0;
     border-radius: inherit;
-    background: linear-gradient(90deg, rgba(29, 185, 84, 0.55), rgba(255, 255, 255, 0.88));
+    background: linear-gradient(90deg, rgba(255, 45, 138, 0.55), rgba(255, 255, 255, 0.88));
     transition: width 120ms linear;
     will-change: width;
   }
@@ -6008,7 +5642,7 @@
     stroke-width: 3;
     stroke-linecap: round;
     stroke-linejoin: round;
-    filter: drop-shadow(0 3px 10px rgba(29, 185, 84, 0.32));
+    filter: drop-shadow(0 3px 10px rgba(255, 45, 138, 0.32));
     transition: d 140ms ease-out;
   }
   .low-cut-line {
@@ -6185,7 +5819,7 @@
     opacity: 0.9;
   }
   .err-item.copied .err-copy {
-    color: #1db954;
+    color: var(--accent);
     opacity: 1;
   }
   .err-hint {
@@ -6198,4 +5832,468 @@
     user-select: text;
     -webkit-user-select: text;
   }
+  /* ═══ FH4 Horizon layout ═══ */
+  .app {
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    height: 100dvh;
+    overflow-x: hidden;
+    overflow-y: auto;
+    background: var(--bg);
+  }
+  .errors {
+    position: sticky;
+    bottom: 0;
+    background: rgba(40, 10, 20, 0.96);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+  }
+
+  .backdrop-fh {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    overflow: hidden;
+    background:
+      radial-gradient(ellipse 70% 55% at 85% -10%, rgba(255, 45, 138, 0.28), transparent 70%),
+      radial-gradient(ellipse 60% 50% at -10% 110%, rgba(255, 122, 0, 0.20), transparent 70%),
+      radial-gradient(ellipse 50% 40% at 50% 50%, rgba(120, 40, 200, 0.12), transparent 75%),
+      var(--bg);
+  }
+  .backdrop-fh .stripe {
+    position: absolute;
+    top: -20%;
+    height: 140%;
+    transform: skewX(-18deg);
+    opacity: 0.55;
+  }
+  .backdrop-fh .s1 { right: 8%;  width: 90px; background: linear-gradient(to bottom, rgba(255, 45, 138, 0.16), transparent 70%); }
+  .backdrop-fh .s2 { right: 16%; width: 26px; background: linear-gradient(to bottom, rgba(255, 122, 0, 0.18), transparent 60%); }
+  .backdrop-fh .s3 { right: 20%; width: 8px;  background: linear-gradient(to bottom, rgba(255, 212, 0, 0.20), transparent 55%); }
+
+  /* ── Top bar ── */
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 25;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: 0.9rem clamp(1rem, 3vw, 2rem);
+    background: linear-gradient(to bottom, rgba(14, 7, 20, 0.92), rgba(14, 7, 20, 0.72));
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    min-width: 0;
+  }
+  .brand-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.18rem 0.75rem 0.14rem;
+    font-family: var(--font-display);
+    font-size: 1.15rem;
+    font-weight: 800;
+    font-style: italic;
+    letter-spacing: 0.04em;
+    color: #fff;
+    background: var(--grad-horizon);
+    clip-path: polygon(10% 0, 100% 0, 90% 100%, 0 100%);
+  }
+  .brand-name {
+    font-family: var(--font-display);
+    font-size: 1.3rem;
+    font-weight: 700;
+    font-style: italic;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    white-space: nowrap;
+  }
+  .version-label {
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+    padding: 0.1rem 0.45rem;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 3px;
+    user-select: none;
+  }
+  .status-line {
+    margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    min-width: 0;
+    max-width: 46vw;
+    padding: 0.35rem 0.9rem;
+    font-size: 0.82rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    background: rgba(255, 255, 255, 0.05);
+    clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
+  }
+  .status-line::before {
+    content: '';
+    flex: none;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: currentColor;
+    box-shadow: 0 0 10px currentColor;
+  }
+  .status-text { overflow: hidden; text-overflow: ellipsis; }
+  .status-line.ok    { color: var(--ok); }
+  .status-line.warn  { color: var(--warn); }
+  .status-line.idle  { color: var(--text-secondary); }
+
+  .options-label {
+    appearance: none;
+    -webkit-appearance: none;
+    display: none;
+    margin-left: 0.25rem;
+    width: 44px;
+    height: 44px;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 4px;
+    color: var(--text-primary);
+    background: rgba(255, 255, 255, 0.05);
+    cursor: pointer;
+    transition: background 160ms ease, border-color 160ms ease, transform 160ms ease;
+  }
+  .status-line + .options-label,
+  .brand + .options-label { }
+  .options-label.visible { display: inline-flex; }
+  .brand + .options-label.visible { margin-left: auto; }
+  .options-label .material-icon { font-size: 1.45rem; }
+  .options-label.visible:hover,
+  .options-label.visible:focus-visible,
+  .options-label.opening {
+    border-color: var(--accent);
+    background: rgba(255, 45, 138, 0.16);
+  }
+  .options-label.opening .material-icon { transform: rotate(60deg); transition: transform 200ms ease; }
+
+  /* ── Source tabs ── */
+  .source-tabs {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    gap: 0.5rem;
+    width: 100%;
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 1rem clamp(1rem, 3vw, 2rem) 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .source-tabs::-webkit-scrollbar { display: none; }
+  .source-tabs button {
+    appearance: none;
+    -webkit-appearance: none;
+    flex: 1 1 0;
+    min-width: 128px;
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.6rem 1.2rem;
+    min-height: 56px;
+    border: 0;
+    color: var(--text-secondary);
+    background: rgba(255, 255, 255, 0.05);
+    clip-path: polygon(12px 0, 100% 0, calc(100% - 12px) 100%, 0 100%);
+    text-align: left;
+    font: inherit;
+    cursor: pointer;
+    transition: background 180ms ease, color 180ms ease;
+  }
+  .source-tabs button:hover:not(:disabled),
+  .source-tabs button:focus-visible {
+    color: var(--text-primary);
+    background: rgba(255, 255, 255, 0.10);
+  }
+  .source-tabs button.active {
+    color: #fff;
+    background: var(--grad-horizon);
+  }
+  .source-tabs button:disabled { cursor: progress; }
+  .source-tabs .material-icon,
+  .source-tabs .source-spotify-icon,
+  .source-tabs .source-airplay-icon {
+    flex: none;
+    width: 24px;
+    height: 24px;
+    font-size: 24px;
+  }
+  .source-tabs strong,
+  .source-tabs small {
+    display: block;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .source-tabs strong {
+    font-family: var(--font-display);
+    font-size: 1.05rem;
+    font-weight: 700;
+    font-style: italic;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    line-height: 1.1;
+  }
+  .source-tabs small {
+    font-size: 0.72rem;
+    opacity: 0.85;
+  }
+  .source-tabs button > span:last-child { min-width: 0; }
+
+  /* ── Main layout ── */
+  .layout {
+    position: relative;
+    z-index: 1;
+    flex: 1 0 auto;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.25rem;
+    width: 100%;
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 1.25rem clamp(1rem, 3vw, 2rem);
+    align-items: start;
+  }
+  .layout.with-panel {
+    grid-template-columns: minmax(0, 1.25fr) minmax(320px, 1fr);
+  }
+
+  .content {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1.25rem;
+    padding: 2rem clamp(1rem, 3vw, 2.25rem) 2.25rem;
+    min-height: 320px;
+    justify-content: center;
+    background:
+      linear-gradient(160deg, rgba(255, 45, 138, 0.10), transparent 45%),
+      linear-gradient(to bottom, rgba(31, 16, 48, 0.88), rgba(20, 10, 30, 0.88));
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 6px;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+    overflow: hidden;
+  }
+  .content::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    height: 4px;
+    background: var(--grad-horizon);
+  }
+  .content::after {
+    content: '';
+    position: absolute;
+    right: -40px;
+    bottom: -60px;
+    width: 220px;
+    height: 220px;
+    background: repeating-linear-gradient(-60deg, rgba(255, 255, 255, 0.035) 0 10px, transparent 10px 22px);
+    pointer-events: none;
+  }
+  .stack {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1.25rem;
+    width: 100%;
+  }
+
+  /* ── Hero (logos) ── */
+  .hero {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.9rem;
+  }
+  .brand-logo  { height: auto; object-fit: contain; }
+  .game-title {
+    font-family: var(--font-display);
+    font-size: clamp(1.4rem, 4vw, 1.9rem);
+    font-weight: 800;
+    font-style: italic;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    line-height: 1;
+    color: var(--text-primary);
+    text-align: center;
+  }
+  .game-logo {
+    display: block;
+    width: auto;
+    height: 62px;
+    filter: drop-shadow(0 6px 18px rgba(0, 0, 0, 0.45));
+  }
+  .spotify-logo { width: 48px; }
+  .airplay-logo { width: 52px; color: var(--text-primary); }
+  .radio-logo {
+    width: 52px;
+    height: 52px;
+    display: grid;
+    place-items: center;
+    color: var(--text-primary);
+    font-size: 48px;
+  }
+  .link-icon {
+    font-size: 1.4rem;
+    color: var(--accent);
+  }
+
+  /* ── Side panels (local files / radio) inline ── */
+  .layout > .local-panel {
+    position: sticky;
+    top: 5.5rem;
+    left: auto;
+    right: auto;
+    bottom: auto;
+    z-index: 1;
+    width: auto;
+    height: calc(100dvh - 7rem - var(--error-offset, 0px));
+    min-height: 420px;
+    max-height: none;
+    padding: 1rem;
+    background: rgba(23, 12, 34, 0.9);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 6px;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.4);
+  }
+
+  /* ── Footer ── */
+  .credit {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem 1.25rem;
+    padding: 1rem;
+    font-size: 0.8rem;
+    color: var(--text-secondary);
+  }
+  .credit-text,
+  .discord-link,
+  .port-credit {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    color: var(--text-secondary);
+    text-decoration: none;
+    transition: color 160ms ease;
+  }
+  .credit-text:hover,
+  .credit-text:focus-visible,
+  .discord-link:hover,
+  .discord-link:focus-visible {
+    color: var(--accent);
+  }
+  .discord-icon {
+    width: 1.5rem;
+    height: 1.15rem;
+    display: block;
+    fill: currentColor;
+  }
+  .credit-warning {
+    flex-basis: 100%;
+    text-align: center;
+    font-size: 0.72rem;
+    color: var(--warn);
+  }
+
+  /* ── Settings drawer ── */
+  .options-panel {
+    top: 4.9rem;
+    right: clamp(0.75rem, 2vw, 1.5rem);
+    bottom: calc(1rem + var(--error-offset, 0px));
+    max-height: none;
+    width: min(440px, calc(100vw - 1.5rem));
+    padding: 1rem 0.9rem 0.9rem;
+    background: rgba(20, 10, 30, 0.97);
+    border: 1px solid rgba(255, 255, 255, 0.10);
+    border-top: 4px solid var(--accent);
+    border-radius: 6px;
+    box-shadow: -20px 24px 60px rgba(0, 0, 0, 0.6);
+  }
+  .options-panel::before,
+  .options-panel::after { display: none; }
+  .options-panel .options-group {
+    padding: 0.85rem 0.9rem;
+    margin-bottom: 0.65rem;
+    background: rgba(255, 255, 255, 0.035);
+    border-left: 3px solid rgba(255, 45, 138, 0.55);
+    border-radius: 0 4px 4px 0;
+  }
+  .options-title {
+    font-family: var(--font-display);
+    font-weight: 700 !important;
+    font-style: italic;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    font-size: 1rem !important;
+    color: var(--text-primary) !important;
+    opacity: 1 !important;
+  }
+
+  @media (max-width: 1000px) {
+    .source-tabs small { display: none; }
+    .source-tabs button { min-width: 0; padding: 0.6rem 0.9rem; }
+  }
+  @media (max-width: 860px) {
+    .layout.with-panel { grid-template-columns: minmax(0, 1fr); }
+    .layout > .local-panel {
+      position: relative;
+      top: auto;
+      height: 70dvh;
+    }
+  }
+  @media (max-width: 600px) {
+    .topbar { gap: 0.6rem; padding: 0.7rem 0.9rem; }
+    .brand-name { display: none; }
+    .version-label { display: none; }
+    .status-line { max-width: 60vw; font-size: 0.74rem; }
+    .source-tabs { padding: 0.75rem 0.9rem 0; gap: 0.35rem; }
+    .source-tabs button {
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      gap: 0.25rem;
+      min-width: 68px;
+      padding: 0.5rem 0.6rem;
+      clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
+    }
+    .source-tabs small { display: none; }
+    .source-tabs strong { font-size: 0.78rem; }
+    .source-tabs button { flex: 1 1 0; min-width: 0; }
+    .source-tabs button > span:last-child { width: 100%; }
+    .layout { padding: 1rem 0.9rem; }
+    .content { padding: 1.5rem 1rem 1.75rem; min-height: 260px; }
+    .options-panel { top: 4.2rem; right: 0.5rem; width: calc(100vw - 1rem); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .source-tabs button, .options-label { transition: none; }
+  }
+
 </style>

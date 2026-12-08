@@ -1,7 +1,7 @@
 {
   "name": "日本語",
   "strings": {
-    "document.title": "Spotify Radio - FH6 ステータス",
+    "document.title": "Spotify Radio - FH4 ステータス",
     "aria.version": "バージョン {version}",
     "aria.audioSource": "音声ソース",
     "aria.localFiles": "ローカルファイル",
@@ -118,10 +118,10 @@
     "prompt.selectAirPlay": "「{device}」を選択",
     "prompt.fromAirPlay": "AirPlay またはコントロールセンターから",
     "prompt.waitingAirPlay": "AirPlay を待機中",
-    "prompt.connectSpotify": "デバイス「FH6 Radio」に接続",
+    "prompt.connectSpotify": "デバイス「FH4 Radio」に接続",
     "prompt.inSpotifyApp": "Spotify アプリで",
     "prompt.playingElsewhere": "別のデバイスで再生中",
-    "prompt.selectSpotify": "Spotify で FH6 Radio を選択",
+    "prompt.selectSpotify": "Spotify で FH4 Radio を選択",
     "oauth.or": "または",
     "oauth.login": "Spotifyでログイン",
     "oauth.opening": "Spotifyを開いています…",

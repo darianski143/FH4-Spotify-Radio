@@ -1,7 +1,7 @@
 {
   "name": "Русский",
   "strings": {
-    "document.title": "Spotify Radio - Статус FH6",
+    "document.title": "Spotify Radio - Статус FH4",
     "aria.version": "Версия {version}",
     "aria.audioSource": "Источник звука",
     "aria.localFiles": "Локальные файлы",
@@ -118,10 +118,10 @@
     "prompt.selectAirPlay": "Выберите \"{device}\"",
     "prompt.fromAirPlay": "в AirPlay или Пункте управления",
     "prompt.waitingAirPlay": "Ожидание AirPlay",
-    "prompt.connectSpotify": "Подключитесь к устройству «FH6 Radio»",
+    "prompt.connectSpotify": "Подключитесь к устройству «FH4 Radio»",
     "prompt.inSpotifyApp": "в приложении Spotify",
     "prompt.playingElsewhere": "Воспроизводится на другом устройстве",
-    "prompt.selectSpotify": "выберите FH6 Radio в Spotify",
+    "prompt.selectSpotify": "выберите FH4 Radio в Spotify",
     "oauth.or": "или",
     "oauth.login": "Войти через Spotify",
     "oauth.opening": "Открываем Spotify…",

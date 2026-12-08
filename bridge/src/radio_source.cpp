@@ -1227,6 +1227,7 @@ bool RadioSource::play_station(Station station, std::string* error) {
             : station_id_from_uuid(station.stationuuid);
     }
 
+    std::lock_guard ctl(stream_ctl_mtx_);
     stop_metadata();
     stop_stream();
     auto artwork = download_artwork(station.favicon);
@@ -1268,6 +1269,7 @@ bool RadioSource::start_stream_locked(const Station& station,
 }
 
 void RadioSource::stop_stream() {
+    std::lock_guard ctl(stream_ctl_mtx_);
     stop_stream_.store(true, std::memory_order_release);
     if (stream_thread_.joinable()) stream_thread_.join();
     playing_.store(false, std::memory_order_release);
@@ -1282,6 +1284,7 @@ void RadioSource::start_metadata_locked(const Station& station,
 }
 
 void RadioSource::stop_metadata() {
+    std::lock_guard ctl(stream_ctl_mtx_);
     stop_metadata_.store(true, std::memory_order_release);
     if (metadata_thread_.joinable()) metadata_thread_.join();
 }

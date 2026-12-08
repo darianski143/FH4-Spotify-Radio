@@ -150,6 +150,10 @@ private:
     ClearPcmFn clear_pcm_;
 
     mutable std::mutex mtx_;
+    // Serializes start/stop of the stream and metadata threads: the HTTP
+    // thread (source switch) and the resume thread can both stop the stream,
+    // and two concurrent join() calls on one std::thread throw.
+    std::recursive_mutex stream_ctl_mtx_;
     Store store_;
     Station current_station_;
     SourceTrack current_track_;
